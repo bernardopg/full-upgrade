@@ -184,3 +184,15 @@ _fake_ssd_sysblock() {
   fi
   [ -z "$hits" ]
 }
+
+# Rodado dentro de um projeto Node, o full-upgrade herdava a pasta: o pnpm
+# recusava o self-update pelo "packageManager" do package.json e o npx do
+# `skills update` quebrava com os overrides do projeto (EOVERRIDE).
+@test "entrypoint: steps rodam a partir de \$HOME, não da pasta de chamada" {
+  local cd_line run_line
+  cd_line="$(grep -n '^cd -- "\$HOME"' "${FU_ROOT}/full-upgrade.sh" | cut -d: -f1)"
+  run_line="$(grep -n '^run_all_steps' "${FU_ROOT}/full-upgrade.sh" | cut -d: -f1)"
+  [ -n "$cd_line" ]
+  [ -n "$run_line" ]
+  [ "$cd_line" -lt "$run_line" ]
+}

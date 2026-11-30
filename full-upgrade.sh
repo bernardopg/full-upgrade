@@ -124,5 +124,9 @@ export TOTAL_STEPS
 
 setup_logging                     # lib/json.sh — define RUN_ID/LOG_FILE, rotaciona, abre run
 print_banner                      # lib/main.sh
+# Os steps atualizam ferramentas globais; a pasta de onde o usuário chamou não
+# pode influenciar: um package.json com "packageManager" faz o pnpm recusar o
+# self-update, e overrides do projeto quebram o npx.
+cd -- "$HOME" 2>/dev/null || cd /
 run_all_steps                     # lib/main.sh
 finalize                          # lib/main.sh

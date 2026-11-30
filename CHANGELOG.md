@@ -10,6 +10,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
   olhava só o `zap.sh`. Com `/opt/zaproxy` do usuário e `/opt` do root, o `mv`
   falhava com "não foi possível mover /opt/zaproxy para backup" a cada versão
   nova do ZAP.
+- **Os steps rodam a partir de `$HOME`, não da pasta de onde o full-upgrade
+  foi chamado.** Chamado dentro de um projeto Node, o `pnpm self-update`
+  recusava a versão por causa do `packageManager` do `package.json`
+  ("Unsupported package manager specification") e o `npx skills update`
+  falhava com `EOVERRIDE` pelos overrides do projeto.
 
 ## [4.6.1] - 2026-11-26
 ### Corrigido
