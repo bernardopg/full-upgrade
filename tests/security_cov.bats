@@ -90,6 +90,13 @@ _zap() {
   [ -f "$ZAP_HOME/zap-2.17.0.jar" ]
 }
 
+@test "zap core: o sudo é decidido pelo diretório pai, que recebe o backup" {
+  _zap
+  _manual_write_prefix() { printf '%s\n' "$1" >"$BATS_TEST_TMPDIR/prefix-target"; }
+  zap_update_core "$ZAP_HOME" 2.17.0 >/dev/null 2>&1 || true
+  [ "$(cat "$BATS_TEST_TMPDIR/prefix-target")" = "$ZAP_HOME" ]
+}
+
 @test "zap core: troca falha e validação pós-instalação falha restauram a versão anterior" {
   _zap
   mv() { [[ "$2" == */ZAP_2.18.0 ]] && return 1; command mv "$@"; }

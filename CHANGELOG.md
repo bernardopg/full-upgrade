@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- **`Atualizar OWASP ZAP` usa sudo quando o diretório pai exige.** A troca do
+  core move `/opt/zaproxy` inteiro para o backup, mas a decisão de usar sudo
+  olhava só o `zap.sh`. Com `/opt/zaproxy` do usuário e `/opt` do root, o `mv`
+  falhava com "não foi possível mover /opt/zaproxy para backup" a cada versão
+  nova do ZAP.
 
 ## [4.6.1] - 2026-11-26
 ### Corrigido

@@ -150,7 +150,8 @@ zap_update_core() {
     return 0
   fi
 
-  if ! write_prefix="$(_manual_write_prefix "$zap_home/zap.sh")"; then
+  # A troca move o diretório inteiro: quem decide o sudo é o pai (ex.: /opt), não o zap.sh.
+  if ! write_prefix="$(_manual_write_prefix "$zap_home")"; then
     log "  ZAP core ${current:-?} → ${latest}, mas ${zap_home} exige sudo indisponível."
     STEP_REASON="ZAP core ${latest} disponível; ${zap_home} exige sudo indisponível"
     return "$RC_WARN"
