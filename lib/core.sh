@@ -452,7 +452,12 @@ sanitize_path_unreadable() {
     keep+=("$d")
   done
   (( ${#PATH_UNREADABLE_DIRS[@]} )) || return 0
-  PATH="$(IFS=:; printf '%s' "${keep[*]}")"
+  local joined="" i
+  for i in "${!keep[@]}"; do
+    (( i > 0 )) && joined+=":"
+    joined+="${keep[$i]}"
+  done
+  PATH="$joined"
   export PATH
   hash -r
   return 0
