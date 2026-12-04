@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.7.0] - 2026-12-04
 ### Corrigido
 
 - **`Atualizar OWASP ZAP` usa sudo quando o diretório pai exige.** A troca do
