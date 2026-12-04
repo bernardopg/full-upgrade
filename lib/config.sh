@@ -396,6 +396,10 @@ load_config() {
 
   FULL_UPGRADE_SKIP="$(merge_skip_lists "${FULL_UPGRADE_SKIP:-}" "$_skip_from_env")"
 
+  # Antes de qualquer detecção: um diretório do PATH com erro de I/O derruba
+  # `timeout <cmd>` e afins (ver sanitize_path_unreadable).
+  sanitize_path_unreadable
+
   # Auto-detecção de paths quando não definidos no config.
   [[ -z "$GCLOUD_BIN"  ]] && GCLOUD_BIN="$(command -v gcloud 2>/dev/null || true)"
   [[ -z "$COPILOT_BIN" ]] && COPILOT_BIN="$(command -v copilot 2>/dev/null || true)"

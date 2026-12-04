@@ -15,6 +15,32 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
   recusava a versão por causa do `packageManager` do `package.json`
   ("Unsupported package manager specification") e o `npx skills update`
   falhava com `EOVERRIDE` pelos overrides do projeto.
+- **Um diretório do PATH com erro de I/O não derruba mais a sonda de rede.**
+  Com um disco externo forçado para read-only pelo btrfs e o Android SDK nele,
+  `timeout getent` saía com 126 e o run fechou 90 steps de rede como "sem
+  conectividade" com a rede funcionando. A sonda usa o caminho absoluto do
+  `getent`, não condena a rede quando nem consegue executar, e `load_config`
+  tira esses diretórios do PATH (o `hermes mcp list` do doctor caía igual).
+- **`Atualizar ferramentas uv` repara venv quebrado em vez de falhar mudo.**
+  Uma ferramenta com ambiente inválido (`pymobiledevice3` rodado com sudo
+  deixou `__pycache__` de root no venv; o uv apagou `bin/` e parou) fechava o
+  step como `fail` sem motivo, run após run. Agora o step reinstala com
+  `uv tool install --force`; se não der, fecha `todo` com o nome e, quando há
+  arquivo de outro dono, a remediação com `chown`. Outros erros do uv seguem
+  `fail`, agora com a linha do erro no motivo.
+- **Retry do AUR apaga a fonte em cache que falhou no checksum.** Uma fonte
+  baixada com nome sem versão (`ioruba.png::…/v${pkgver}/…`) ficava no clone
+  da versão anterior, o makepkg não baixava de novo e os três retries falhavam
+  iguais. Arquivos versionados no git do AUR continuam intocados.
+
+### Adicionado
+
+- **`Pré-flight: sistemas de arquivos`.** Aponta logo no início do run os
+  pontos do fstab que o kernel forçou para read-only após erro de I/O e os
+  diretórios do PATH ilegíveis, com a remediação.
+- **"Próximos passos" agrupa motivos repetidos.** Três ou mais itens com o
+  mesmo status e o mesmo motivo viram uma linha, para um `todo` real não
+  sumir entre dezenas de avisos iguais.
 
 ## [4.6.1] - 2026-11-26
 ### Corrigido

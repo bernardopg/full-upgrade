@@ -85,5 +85,10 @@ Ao final de cada run, os steps aparecem agrupados por área com o tempo de cada
 grupo, seguidos dos pulados com o motivo, do total, dos 3 mais lentos, dos
 pacotes alterados e dos próximos passos (para `warn`, `todo` e `fail`).
 
+Nos próximos passos, três ou mais itens com o mesmo status e o mesmo motivo
+viram uma linha só (por exemplo `⚠ 90 steps — sem conectividade: A, B, C e mais
+87`). O detalhe final entre parênteses é ignorado ao comparar motivos. A lista
+por área acima continua mostrando cada step.
+
 `--json` imprime também uma linha JSON com o resumo, e `NOTIFY_ON_FINISH=1`
 envia uma notificação desktop.

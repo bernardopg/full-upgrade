@@ -389,11 +389,41 @@ summary_slowest_steps() {
 # passos" do resumo: os motivos já saem soltos dentro de cada categoria, mas em
 # um run de 120 steps eles rolam para fora da tela e o usuário só ficava com a
 # contagem ("2 item(ns) precisam de decisão"). Puro.
+# Chave de agrupamento de um motivo: sem o detalhe final entre parênteses, que
+# varia entre steps com a mesma causa ("aguardou 20s" x "espera já feita").
+summary_reason_key() {
+  local r="$1"
+  [[ $r =~ ^(.*[^[:space:]])[[:space:]]+\([^()]*\)$ ]] && r="${BASH_REMATCH[1]}"
+  printf '%s' "$r"
+}
+
+# Itens de "Próximos passos": fail, depois todo, depois warn. Três ou mais itens
+# do mesmo status com o mesmo motivo viram UMA linha: um run real com a sonda de
+# rede em falso negativo listou 90 warns "sem conectividade" um a um, e o único
+# item acionável (um todo) sumiu no meio deles.
+SUMMARY_GROUP_MIN="${SUMMARY_GROUP_MIN:-3}"
 summary_action_items() {
-  local wanted i
+  local wanted i key n
+  local -A count=() names=() done_key=()
+  for i in "${!STEP_NAMES[@]}"; do
+    [[ -n "${STEP_REASONS[$i]:-}" ]] || continue
+    key="${STEP_RESULTS[$i]}"$'\t'"$(summary_reason_key "${STEP_REASONS[$i]}")"
+    count[$key]=$(( ${count[$key]:-0} + 1 ))
+    (( count[$key] <= 3 )) && names[$key]+="${names[$key]:+, }${STEP_NAMES[$i]}"
+  done
   for wanted in fail todo warn; do
     for i in "${!STEP_NAMES[@]}"; do
       [[ "${STEP_RESULTS[$i]}" == "$wanted" ]] || continue
+      key=''
+      [[ -n "${STEP_REASONS[$i]:-}" ]] && key="${wanted}"$'\t'"$(summary_reason_key "${STEP_REASONS[$i]}")"
+      if [[ -n "$key" ]] && (( ${count[$key]:-0} >= SUMMARY_GROUP_MIN )); then
+        [[ -n "${done_key[$key]:-}" ]] && continue
+        done_key[$key]=1
+        n="${count[$key]}"
+        printf '%s\t%s\t%s\n' "$wanted" "${n} steps" \
+          "${key#*$'\t'}: ${names[$key]}$( (( n > 3 )) && printf ' e mais %d' $(( n - 3 )) )"
+        continue
+      fi
       printf '%s\t%s\t%s\n' "$wanted" "${STEP_NAMES[$i]}" "${STEP_REASONS[$i]:-}"
     done
   done

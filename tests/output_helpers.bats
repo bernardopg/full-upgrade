@@ -79,6 +79,37 @@ setup() {
   [ "${lines[2]}" = $'warn\tD\trede instável' ]
 }
 
+@test "summary_action_items: 3+ itens com o mesmo motivo viram uma linha" {
+  # Regressão: 90 warns "sem conectividade" listados um a um escondiam o todo.
+  STEP_NAMES=("K" "L" "M" "N" "O" "P")
+  STEP_RESULTS=("warn" "warn" "todo" "warn" "warn" "warn")
+  STEP_REASONS=("sem conectividade (aguardou 20s)" \
+    "sem conectividade (rede ainda fora; espera já feita em step anterior)" \
+    "crash recorrente" "sem conectividade (rede ainda fora; espera já feita em step anterior)" \
+    "sem conectividade (aguardou 20s)" "outro motivo")
+  run summary_action_items
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[0]}" = $'todo\tM\tcrash recorrente' ]
+  [ "${lines[1]}" = $'warn\t4 steps\tsem conectividade: K, L, N e mais 1' ]
+  [ "${lines[2]}" = $'warn\tP\toutro motivo' ]
+}
+
+@test "summary_action_items: dois itens com o mesmo motivo continuam separados" {
+  STEP_NAMES=("A" "B")
+  STEP_RESULTS=("warn" "warn")
+  STEP_REASONS=("x falhou" "x falhou")
+  run summary_action_items
+  [ "${#lines[@]}" -eq 2 ]
+  [ "${lines[0]}" = $'warn\tA\tx falhou' ]
+}
+
+@test "summary_reason_key: tira só o parêntese final" {
+  [ "$(summary_reason_key 'sem conectividade (aguardou 20s)')" = "sem conectividade" ]
+  [ "$(summary_reason_key 'pip (user) falhou')" = "pip (user) falhou" ]
+  [ "$(summary_reason_key 'nada')" = "nada" ]
+}
+
 @test "summary_action_items: run limpo não emite nada" {
   STEP_NAMES=("A" "B")
   STEP_RESULTS=("ok" "skip")

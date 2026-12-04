@@ -396,12 +396,46 @@ update_uv_tools() {
   rc=$?
   printf '%s\n' "$output" | log_stream
 
+  local broken_rc=0
   if (( rc != 0 )); then
     if grep -qi 'no tools installed\|nothing to upgrade' <<<"$output"; then
       log "  Sem ferramentas uv para atualizar."
       return 0
     fi
-    return "$rc"
+    local -a broken=()
+    mapfile -t broken < <(uv_tools_broken_env "$output")
+    # Só venv quebrado: as outras ferramentas já foram atualizadas pelo
+    # `--all`, então reparar estas fecha o step. Qualquer outro erro continua
+    # sendo fail, agora com motivo.
+    if (( ${#broken[@]} == 0 )) || grep -E '^error:' <<<"$output" | grep -vqE '^error: Failed to upgrade '; then
+      STEP_REASON="uv tool upgrade --all falhou (rc=${rc}): $(grep -m1 -E '^(error|  cause):' <<<"$output" | sed 's/^ *//')"
+      return "$rc"
+    fi
+    local tool py still=()
+    for tool in "${broken[@]}"; do
+      py="$(uv_tool_receipt_python "$tool")"
+      log "  ${tool}: ambiente da ferramenta quebrado; reinstalando${py:+ com Python ${py}}..."
+      if run_logged uv tool install --force ${py:+--python "$py"} "$tool"; then
+        log "  ${tool} reinstalado."
+      else
+        still+=("$tool")
+        # Ferramenta rodada com sudo (ex.: `sudo pymobiledevice3 remote
+        # tunneld`) grava __pycache__ de root no venv do usuário; o uv apaga
+        # bin/, falha em lib/ e deixa o venv quebrado a cada run.
+        local tdir
+        tdir="$(uv tool dir 2>/dev/null)/${tool}"
+        if [[ -d "$tdir" ]] && [[ -n "$(find "$tdir" ! -user "$(id -un)" -print -quit 2>/dev/null)" ]]; then
+          log "  ${C_YELLOW}${tool}: há arquivos de outro dono em ${tdir} (a ferramenta rodou com sudo?).${C_RESET}"
+          remediation "sudo chown -R $(id -un): '${tdir}' && uv tool install --force ${py:+--python ${py} }${tool}"
+        else
+          remediation "uv tool install --force ${py:+--python ${py} }${tool}   # ou: uv tool uninstall ${tool}"
+        fi
+      fi
+    done
+    if (( ${#still[@]} )); then
+      STEP_REASON="ferramenta uv com ambiente quebrado e reinstalação falhou: ${still[*]}"
+      broken_rc="$RC_TODO"
+    fi
   fi
 
   local compat_rc=0
@@ -426,10 +460,38 @@ update_uv_tools() {
     return "$compat_rc"
   fi
   if ((${#held_names[@]} > 0)); then
-    STEP_REASON="uv tool preso por restrição do receipt: ${held_names[*]}"
+    STEP_REASON="${STEP_REASON:+${STEP_REASON}; }uv tool preso por restrição do receipt: ${held_names[*]}"
     return "$RC_TODO"
   fi
-  return 0
+  return "$broken_rc"
+}
+
+# Ferramentas que o `uv tool upgrade --all` recusou por ambiente quebrado. O uv
+# escreve "error: Failed to upgrade X" e, na linha seguinte, a causa. Só entram
+# as duas causas que `uv tool install --force` resolve: venv sem interpretador
+# ("missing a valid environment") e receipt sem instalação ("is not
+# installed"). Um run real repetiu o fail mudo de `pymobiledevice3` (venv sem
+# bin/, deixado por uma instalação interrompida) em três runs seguidos.
+uv_tools_broken_env() {
+  awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    /^error: Failed to upgrade / { tool = $NF; next }
+    tool != "" && /cause:/ {
+      if ($0 ~ /missing a valid environment|is not installed/) print tool
+      tool = ""
+    }
+    # kcov-excl-stop
+  ' <<<"$1" | sort -u
+}
+
+# Versão do Python pedida no receipt da ferramenta (`python = "3.14"`), para a
+# reinstalação não trocar o interpretador. Vazio quando não há pedido.
+uv_tool_receipt_python() {
+  local dir receipt
+  dir="$(uv tool dir 2>/dev/null)" || return 0
+  receipt="${dir}/${1}/uv-receipt.toml"
+  [[ -r "$receipt" ]] || return 0
+  sed -nE 's/^python[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$receipt" | head -1
 }
 
 

@@ -663,6 +663,41 @@ setup() {
   [ "$status" -eq 1 ]
 }
 
+@test "network_probe: getent que nem executa (rc 126) não condena a rede" {
+  # Regressão: execvp do timeout parou num diretório do PATH com EIO e a sonda
+  # declarou 90 steps "sem conectividade" com a rede perfeita.
+  has() { case "$1" in ip|timeout) return 0 ;; *) return 1 ;; esac; }
+  ip() { return 0; }
+  timeout() { return 126; }
+  run network_probe
+  [ "$status" -eq 0 ]
+}
+
+@test "network_probe: passa o getent por caminho absoluto" {
+  has() { case "$1" in ip|timeout) return 0 ;; *) return 1 ;; esac; }
+  ip() { return 0; }
+  timeout() { [[ "$2" == /* ]]; }
+  run network_probe
+  [ "$status" -eq 0 ]
+}
+
+@test "sanitize_path_unreadable: tira só o diretório ilegível do PATH" {
+  local ok="$BATS_TEST_TMPDIR/ok" bad="$BATS_TEST_TMPDIR/bad"
+  mkdir -p "$ok" "$bad"; : >"$ok/x"
+  path_dir_unreadable() { [[ "$1" == "$bad" ]]; }
+  PATH="$ok:$bad:/usr/bin"
+  sanitize_path_unreadable
+  [ "$PATH" = "$ok:/usr/bin" ]
+  [ "${PATH_UNREADABLE_DIRS[*]}" = "$bad" ]
+}
+
+@test "path_dir_unreadable: diretório legível (vazio ou não) e ausente => 1" {
+  mkdir -p "$BATS_TEST_TMPDIR/vazio" "$BATS_TEST_TMPDIR/cheio"; : >"$BATS_TEST_TMPDIR/cheio/a"
+  run path_dir_unreadable "$BATS_TEST_TMPDIR/vazio"; [ "$status" -eq 1 ]
+  run path_dir_unreadable "$BATS_TEST_TMPDIR/cheio"; [ "$status" -eq 1 ]
+  run path_dir_unreadable "$BATS_TEST_TMPDIR/nao-existe"; [ "$status" -eq 1 ]
+}
+
 @test "network_probe: rota e DNS ok => rede de pé" {
   has() { case "$1" in ip|timeout|getent) return 0 ;; *) return 1 ;; esac; }
   ip() { return 0; }

@@ -93,6 +93,14 @@ step com tag `network`, guarda o veredito por alguns segundos e espera até
 Todo step que chama `run_network_cmd`/`_retry` precisa da tag `network`, e um
 teste garante isso.
 
+A sonda chama o `getent` por caminho absoluto. `timeout` busca o comando no
+`PATH` com `execvp`, que para no primeiro diretório com erro de I/O; quando a
+própria sonda não executa (rc 125–127), a camada de DNS é pulada em vez de
+declarar a rede fora. Pelo mesmo motivo, `load_config` tira do `PATH` os
+diretórios que não podem ser listados (`sanitize_path_unreadable`), e o step
+`Pré-flight: sistemas de arquivos` os reporta junto com qualquer ponto do fstab
+que o kernel tenha forçado para read-only.
+
 ## Modos e filtros
 
 `--mode`, `--only` e `--skip-category` são resolvidos antes do run somando nomes

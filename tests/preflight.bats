@@ -120,3 +120,38 @@ setup() {
   [ "$status" -eq "$RC_WARN" ]
   [[ "$output" == *"Aviso"* ]]
 }
+
+@test "mounts_forced_readonly: rw no fstab e ro agora => listado" {
+  cur=$'/ rw,relatime\n/mnt/devcache ro,relatime,compress=zstd:1\n/boot rw'
+  tab=$'/ rw,noatime\n/mnt/devcache nofail,compress=zstd:1\n/boot defaults'
+  run mounts_forced_readonly "$cur" "$tab"
+  [ "$status" -eq 0 ]
+  [ "$output" = "/mnt/devcache" ]
+}
+
+@test "mounts_forced_readonly: ro declarado no fstab é intencional" {
+  run mounts_forced_readonly $'/mnt/iso ro,relatime' $'/mnt/iso ro,loop'
+  [ -z "$output" ]
+}
+
+@test "mounts_forced_readonly: ponto fora do fstab é ignorado" {
+  run mounts_forced_readonly $'/run/media/x ro' $'/ rw'
+  [ -z "$output" ]
+}
+
+@test "preflight_filesystems: disco forçado ro => todo com o ponto no motivo" {
+  has() { [[ "$1" == findmnt ]]; }
+  findmnt() { if [[ "$1" == --fstab ]]; then printf '/mnt/dc nofail\n'; else printf '/mnt/dc ro,relatime\n'; fi; }
+  PATH_UNREADABLE_DIRS=()
+  preflight_filesystems >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" -eq "$RC_TODO" ]
+  [[ "$STEP_REASON" == *"/mnt/dc"* ]]
+}
+
+@test "preflight_filesystems: só PATH ilegível => warn" {
+  has() { [[ "$1" == findmnt ]]; }
+  findmnt() { printf '/ rw\n'; }
+  PATH_UNREADABLE_DIRS=(/x/bin)
+  preflight_filesystems >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" -eq "$RC_WARN" ]
+}

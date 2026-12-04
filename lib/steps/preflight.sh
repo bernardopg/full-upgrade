@@ -94,6 +94,66 @@ preflight_disk_space() {
 }
 
 
+# Helper puro: pontos de montagem que o fstab monta leitura-escrita mas que
+# estão read-only agora — o kernel remonta `ro` sozinho depois de erro de I/O
+# (btrfs "forced readonly", ext4 errors=remount-ro). Entradas: texto de
+# `findmnt -rn -o TARGET,OPTIONS` (montado agora) e de
+# `findmnt --fstab -rn -o TARGET,OPTIONS`. Um `ro` declarado no fstab é
+# intencional e não entra. Saída: um ponto por linha.
+mounts_forced_readonly() {
+  local current="$1" fstab="$2"
+  awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    function has_ro(opts,   n, i, a) {
+      n = split(opts, a, ",")
+      for (i = 1; i <= n; i++) if (a[i] == "ro") return 1
+      return 0
+    }
+    FNR == NR { if (NF >= 2 && !has_ro($2)) want[$1] = 1; next }
+    NF >= 2 && ($1 in want) && has_ro($2) && !seen[$1]++ { print $1 }
+    # kcov-excl-stop
+  ' <(printf '%s\n' "$fstab") <(printf '%s\n' "$current")
+}
+
+# ── Pré-flight: sistemas de arquivos ───────────────────────────────────────────
+# Um disco que caiu para read-only não falha num step só: caches de npm, cargo,
+# uv e pnpm que moram nele quebram em cascata, e um diretório dele no PATH faz
+# `timeout <cmd>` sair com 126. O run inteiro vira dezenas de warns/fails sem
+# causa visível. Este step nomeia a causa logo no início.
+preflight_filesystems() {
+  local status=0 ro_mounts mp d
+  if has findmnt; then
+    ro_mounts="$(mounts_forced_readonly \
+      "$(findmnt -rn -o TARGET,OPTIONS 2>/dev/null)" \
+      "$(findmnt --fstab -rn -o TARGET,OPTIONS 2>/dev/null)")"
+    if [[ $ro_mounts == *[![:space:]]* ]]; then
+      while IFS= read -r mp; do
+        [[ -n "$mp" ]] || continue
+        log "  ${C_RED}${mp}: montado read-only, mas o fstab pede leitura-escrita (o kernel remonta ro após erro de I/O).${C_RESET}"
+      done <<<"$ro_mounts"
+      log "  Remediação: veja a causa em 'sudo dmesg | grep -iE \"I/O error|forced readonly\"';"
+      log "  feche quem usa o ponto ('sudo fuser -vm <ponto>') e remonte: 'sudo umount <ponto> && sudo mount <ponto>'."
+      log "  Erro de escrita por timeout em disco USB costuma ser porta, cabo ou hub: ligue direto numa porta USB-C."
+      STEP_REASON="read-only forçado pelo kernel: $(tr '\n' ' ' <<<"$ro_mounts" | sed 's/ *$//')"
+      status="$RC_TODO"
+    else
+      log "  Nenhum sistema de arquivos do fstab foi forçado para read-only."
+    fi
+  fi
+
+  if (( ${#PATH_UNREADABLE_DIRS[@]} )); then
+    for d in "${PATH_UNREADABLE_DIRS[@]}"; do
+      log "  ${C_YELLOW}PATH: ${d} ilegível (erro de I/O); removido do PATH deste run.${C_RESET}"
+    done
+    if (( status == 0 )); then
+      STEP_REASON="${#PATH_UNREADABLE_DIRS[@]} diretório(s) do PATH ilegível(is); removido(s) deste run"
+      status="$RC_WARN"
+    fi
+  fi
+  return "$status"
+}
+
+
 update_archlinux_keyring() {
   if ! has pacman; then
     log "  pacman ausente; archlinux-keyring pulado."

@@ -173,6 +173,42 @@ _purge_aur_partial_sources() {
 
 
 
+# Helper puro: fontes que falharam na verificação de integridade, por pacote.
+# Lê a saída do makepkg ("==> Criando o pacote: NOME VER" / "==> Making
+# package: NOME VER", depois "    arquivo ... FALHOU|FAILED"). Saída:
+# "pacote<TAB>arquivo", uma por linha, sem repetição.
+aur_failed_source_files() {
+  awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    /==> (Criando o pacote|Making package):/ {
+      sub(/.*: */, ""); pkg = $1; next
+    }
+    pkg != "" && /^[[:space:]]+[^[:space:]]+ \.\.\. (FALHOU|FAILED)[[:space:]]*$/ {
+      key = pkg "\t" $1
+      if (!seen[key]++) print key
+    }
+    # kcov-excl-stop
+  ' <<<"$1"
+}
+
+# Apaga do clone as fontes que falharam no checksum e que o git do AUR NÃO
+# versiona — ou seja, foram baixadas. O purge por extensão acima não pega um
+# `ioruba.png::https://.../v${pkgver}/...`: o makepkg acha o ícone da versão
+# anterior em cache ("Encontrado"), não baixa de novo, e os 3 retries falhavam
+# igual. Arquivo versionado no AUR que falha é erro do PKGBUILD: fica.
+_purge_aur_failed_sources() {
+  local clone_dir="${XDG_CACHE_HOME:-$HOME/.cache}/paru/clone" pkg file path
+  [[ -d "$clone_dir" ]] || return 0
+  while IFS=$'\t' read -r pkg file; do
+    [[ -n "$pkg" && -n "$file" && "$file" != */* && "$pkg" != */* ]] || continue
+    path="${clone_dir}/${pkg}/${file}"
+    [[ -f "$path" ]] || continue
+    git -C "${clone_dir}/${pkg}" ls-files --error-unmatch -- "$file" >/dev/null 2>&1 && continue
+    rm -f -- "$path" && log "  ${pkg}: fonte em cache com checksum divergente removida (${file})."
+  done < <(aur_failed_source_files "$1")
+}
+
+
 _aur_failed_count_or_one() {
   local count="$1"
   [[ "$count" =~ ^[0-9]+$ ]] || count=0
@@ -308,6 +344,7 @@ _update_system_aur_run() {
       (( _paru_attempt > 1 )) && {
         log "  paru: tentativa ${_paru_attempt}/${_paru_max} — limpando downloads AUR parciais/corrompidos antes de retry..."
         _purge_aur_partial_sources
+        _purge_aur_failed_sources "${_paru_out:-}"
         sleep $(( 5 * (_paru_attempt - 1) ))
       }
       # Mostra a saída enquanto o paru roda: capturar tudo antes de imprimir
