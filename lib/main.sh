@@ -36,6 +36,7 @@ run_all_steps() {
     
     # ── Pré-flight: disco + keyring ─────────────────────────────────────────────────
     run_step "Pré-flight: espaço em disco" preflight_disk_space
+    run_step "Pré-flight: sistemas de arquivos" preflight_filesystems
     if has pacman; then
         run_step "Atualizar archlinux-keyring" update_archlinux_keyring
     else

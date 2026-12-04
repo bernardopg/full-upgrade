@@ -176,3 +176,24 @@ error: falha ao compilar 'foo-git-1.2.3-1':"
   run paru_failed_aur_pkgs "tudo certo"
   [ -z "$output" ]
 }
+
+@test "aur_failed_source_files: arquivo que falhou no checksum, por pacote (pt e en)" {
+  out=$'==> Criando o pacote: ioruba-desktop-bin 1.11.0-1 (sex)\n==> Validando source arquivos com sha256sums...\n    Ioruba_1.11.0_amd64.AppImage ... Passou\n    ioruba.png ... FALHOU\n    ioruba.svg ... FALHOU\n==> Making package: foo 1-1 (Fri)\n    foo.tar.gz ... FAILED\n==> Criando o pacote: ioruba-desktop-bin 1.11.0-1 (sex)\n    ioruba.png ... FALHOU'
+  run aur_failed_source_files "$out"
+  [ "$status" -eq 0 ]
+  [ "$output" = $'ioruba-desktop-bin\tioruba.png\nioruba-desktop-bin\tioruba.svg\nfoo\tfoo.tar.gz' ]
+}
+
+@test "_purge_aur_failed_sources: apaga só a fonte baixada, preserva a versionada" {
+  export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+  d="$XDG_CACHE_HOME/paru/clone/pkg"
+  mkdir -p "$d"
+  printf 'x' >"$d/local.patch"
+  printf 'velho' >"$d/icon.png"
+  # Só local.patch é versionado no git do clone.
+  git() { [[ "${*: -1}" == local.patch ]]; }
+  log() { :; }
+  _purge_aur_failed_sources $'==> Making package: pkg 1-1\n    icon.png ... FAILED\n    local.patch ... FAILED'
+  [ ! -e "$d/icon.png" ]
+  [ -e "$d/local.patch" ]
+}

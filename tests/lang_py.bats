@@ -110,6 +110,50 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "uv_tools_broken_env: só causas que o --force resolve" {
+  out=$'Updated a\nerror: Failed to upgrade pymobiledevice3\n  cause: `pymobiledevice3` is missing a valid environment; run ...\nerror: Failed to upgrade foo\n  cause: `foo` is not installed; run ...\nerror: Failed to upgrade bar\n  cause: network unreachable'
+  run uv_tools_broken_env "$out"
+  [ "$status" -eq 0 ]
+  [ "$output" = $'foo\npymobiledevice3' ]
+}
+
+@test "update_uv_tools: venv quebrado é reinstalado e o step fecha ok" {
+  log() { :; }; log_stream() { cat >/dev/null; }; run_logged() { "$@"; }
+  check_headroom_unit_compat() { return 0; }; uv_tools_held_back() { :; }
+  uv_tool_receipt_python() { :; }
+  uv() {
+    case "$1 $2" in
+      "tool upgrade") printf 'error: Failed to upgrade pmd\n  cause: `pmd` is missing a valid environment\n'; return 2 ;;
+      "tool install") [[ "$3" == --force && "$4" == pmd ]] ;;
+    esac
+  }
+  run update_uv_tools
+  [ "$status" -eq 0 ]
+}
+
+@test "update_uv_tools: reinstalação que falha vira todo com o nome" {
+  log() { :; }; log_stream() { cat >/dev/null; }; run_logged() { "$@"; }; remediation() { :; }
+  check_headroom_unit_compat() { return 0; }; uv_tools_held_back() { :; }
+  uv_tool_receipt_python() { :; }
+  uv() {
+    case "$1 $2" in
+      "tool upgrade") printf 'error: Failed to upgrade pmd\n  cause: `pmd` is not installed\n'; return 2 ;;
+      *) return 1 ;;
+    esac
+  }
+  update_uv_tools >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" -eq "$RC_TODO" ]
+  [[ "$STEP_REASON" == *pmd* ]]
+}
+
+@test "update_uv_tools: erro que não é venv quebrado continua fail, com motivo" {
+  log() { :; }; log_stream() { cat >/dev/null; }
+  uv() { printf 'error: Failed to fetch index\n'; return 2; }
+  update_uv_tools >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" -eq 2 ]
+  [[ "$STEP_REASON" == *"Failed to fetch index"* ]]
+}
+
 @test "Headroom upstream local fechado vira pendência sem testar destino externo" {
   run headroom_local_upstream_unavailable 'ExecStart=headroom proxy --openai-api-url http://127.0.0.1:0 --anthropic-api-url https://api.anthropic.com'
   [ "$status" -eq 0 ]

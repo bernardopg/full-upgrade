@@ -416,6 +416,48 @@ run_node_network_cmd() {
   return "$_rc"
 }
 
+# Diretórios do PATH que existem mas não podem ser listados (erro de I/O). O
+# pré-flight `Pré-flight: sistemas de arquivos` os reporta.
+PATH_UNREADABLE_DIRS=()
+
+# 0 quando o diretório existe mas a leitura dele falha. Caminho rápido sem fork:
+# glob com algum resultado prova que a leitura funciona. Só um diretório vazio
+# ou ilegível chega ao `ls`, resolvido pelo próprio bash (que já pula o
+# diretório quebrado na busca do PATH).
+path_dir_unreadable() {
+  local d="$1"
+  [[ -d "$d" ]] || return 1
+  compgen -G "${d}/*" >/dev/null 2>&1 && return 1
+  compgen -G "${d}/.[!.]*" >/dev/null 2>&1 && return 1
+  command ls -f -- "$d" >/dev/null 2>&1 && return 1
+  return 0
+}
+
+# Tira do PATH os diretórios ilegíveis. `timeout`, `env`, `xargs`, `flock` e
+# todo programa que usa execvp param no PRIMEIRO diretório do PATH que responde
+# erro diferente de "não existe": um run real com ~/Android/Sdk/.../bin num
+# disco externo que o btrfs forçou para read-only (EIO) antes de ~/.local/bin
+# viu `timeout 15 hermes` sair com 126 e a sonda de rede declarar a máquina
+# offline. O bash pula esse diretório; os outros programas, não.
+sanitize_path_unreadable() {
+  local -a parts=() keep=()
+  local d
+  PATH_UNREADABLE_DIRS=()
+  IFS=: read -ra parts <<<"$PATH"
+  for d in "${parts[@]}"; do
+    if [[ -n "$d" ]] && path_dir_unreadable "$d"; then
+      PATH_UNREADABLE_DIRS+=("$d")
+      continue
+    fi
+    keep+=("$d")
+  done
+  (( ${#PATH_UNREADABLE_DIRS[@]} )) || return 0
+  PATH="$(IFS=:; printf '%s' "${keep[*]}")"
+  export PATH
+  hash -r
+  return 0
+}
+
 # Sonda de conectividade barata e SEMPRE limitada no tempo — uma sonda que
 # pendura seria o próprio bug que o portão existe para evitar. Duas camadas:
 #   1) rota: `ip route get` não gera tráfego e responde em ~1ms. Testa IPv4 e
@@ -437,8 +479,22 @@ network_probe() {
     fi
   fi
 
-  if has timeout && has getent; then
-    timeout "$_t" getent ahosts "${NETWORK_GATE_HOST:-archlinux.org}" >/dev/null 2>&1 || return 1
+  # Caminho absoluto, resolvido pelo bash: o `timeout` busca o comando no PATH
+  # com execvp, que ABORTA no primeiro diretório que responde erro diferente de
+  # "não existe" (ex.: EIO de um disco externo que caiu para read-only). Um run
+  # real com ~/Android/Sdk/.../bin num btrfs em erro antes de /usr/bin teve a
+  # sonda morta com rc 126 e 90 steps de rede fechados como "sem conectividade"
+  # com a rede perfeita. `type -P` pula esse diretório e acha /usr/bin/getent.
+  local _getent _rc
+  _getent="$(type -P getent 2>/dev/null)"
+  if has timeout && [[ -n "$_getent" ]]; then
+    timeout "$_t" "$_getent" ahosts "${NETWORK_GATE_HOST:-archlinux.org}" >/dev/null 2>&1
+    _rc=$?
+    # 125-127: o timeout/getent nem rodou. Isso diz algo da máquina, não da
+    # rede — pula a camada em vez de inventar um "sem conectividade".
+    if (( _rc != 0 && (_rc < 125 || _rc > 127) )); then
+      return 1
+    fi
   fi
 
   return 0

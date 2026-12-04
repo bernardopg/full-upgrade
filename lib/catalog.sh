@@ -21,6 +21,7 @@ step_catalog() {
 Adquirir lock de execução|core|lock,preflight|read|0||acquire_run_lock|Impede instâncias concorrentes do full-upgrade via flock.
 Validar sudo|core|sudo,preflight|read|0||start_sudo_keepalive|Valida sudo e mantém a credencial ativa durante a execução.
 Pré-flight: espaço em disco|core|disk,preflight|read|30||preflight_disk_space|Verifica espaço livre mínimo em / e /boot antes de mutações.
+Pré-flight: sistemas de arquivos|core|disk,preflight|read|30||preflight_filesystems|Detecta sistemas de arquivos que o kernel forçou para read-only após erro de I/O e diretórios ilegíveis no PATH.
 Atualizar archlinux-keyring|core|keyring,sudo,preflight,network|mutating|120|pacman|update_archlinux_keyring|Atualiza archlinux-keyring antes do upgrade principal.
 Backup de configs críticas|backup|backup,config,sudo,preflight|mutating|300|tar|backup_critical_configs|Arquiva configs essenciais de /etc em tar.zst com rotação antes das mutações.
 Snapshot pré-upgrade|backup|snapshot,btrfs,sudo|mutating|300||preupgrade_snapshot|Cria snapshot btrfs (snapper/timeshift) antes do upgrade.
