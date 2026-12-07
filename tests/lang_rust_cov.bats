@@ -109,15 +109,14 @@ error: 1 vulnerability found in $BATS_TEST_TMPDIR/cargo/bin/rustup"
 
 # ── memo ──────────────────────────────────────────────────────────────────────
 
-@test "memo: advisory DB nova invalida; gravação falha não deixa .tmp" {
-  stub_script git 'echo rev2'
+@test "memo: formato antigo (sem IDs) não pula; gravação falha não deixa .tmp" {
   printf '# advisory-db rev1\ncrate\t1.0\t%s\n' "$(date +%s)" > "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
-  run _rust_rebuild_memo_skip crate 1.0
+  run _rust_rebuild_memo_skip crate 1.0 RUSTSEC-2026-0001
   [ "$status" -eq 1 ]
-  _rust_rebuild_memo_record outro 2.0
+  _rust_rebuild_memo_record outro 2.0 RUSTSEC-2026-0009
   run cat "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
-  [[ "$output" == "# advisory-db rev2"* ]]
-  [[ "$output" != *$'crate\t1.0'* ]]
+  [[ "$output" != *"# advisory-db"* ]]
+  [[ "$output" == *$'outro\t2.0\t'*$'\tRUSTSEC-2026-0009'* ]]
   LOG_DIR="$BATS_TEST_TMPDIR/nao/existe"
   run _rust_rebuild_memo_record x 1
   [ "$status" -eq 0 ]
@@ -276,7 +275,7 @@ _rebuild_flow() {
   export AFTER="$1" AFTER_RC="${2:-0}"
   _rust_collect_vuln_bins() {
     local n; n=$(( $(cat "$STATEF") + 1 )); echo "$n" > "$STATEF"
-    (( n <= 2 )) && { printf 'tokei\n'; return 0; }
+    (( n <= 2 )) && { printf 'tokei\n'; printf 'tokei\tRUSTSEC-2026-0001\n' > "$(_rust_cve_ids_file)"; return 0; }
     [[ -n "$AFTER" ]] && printf '%s\n' "$AFTER"
     return "$AFTER_RC"
   }
@@ -310,7 +309,7 @@ _rebuild_flow() {
   run autofix_rust_cves
   [ "$status" -eq "$RC_WARN" ]
   [[ "$output" == *"CVEs persistem após rebuild com resolução fresca (tokei)"* ]]
-  grep -q $'^tokei\t1.0\t' "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
+  grep -qE $'^tokei\t1.0\t[0-9]+\tRUSTSEC-2026-0001$' "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
 }
 
 @test "autofix: prompt interativo recusado e aceito" {
@@ -337,10 +336,10 @@ Crate: foo" 0
 
 @test "autofix: memo fresco pula o rebuild; rebuild falho vira acionável" {
   _rebuild_flow tokei
-  printf 'tokei\t1.0\t%s\n' "$(date +%s)" > "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
+  printf 'tokei\t1.0\t%s\tRUSTSEC-2026-0001,RUSTSEC-2026-0002\n' "$(date +%s)" > "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
   run autofix_rust_cves
   [ "$status" -eq "$RC_WARN" ]
-  [[ "$output" == *"persistiu; pulando o"* ]]
+  [[ "$output" == *"sem advisory nova"* ]]
   [[ "$output" == *"CVEs seguem em tokei"* ]]
   rm "$LOG_DIR/rust-cve-rebuild-nofix.tsv"; echo 0 > "$STATEF"
   _rust_rebuild_crate() { return 1; }

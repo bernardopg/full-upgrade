@@ -3,6 +3,23 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- **`Auto-remediar CVEs de toolchain Rust` não refaz rebuild a cada commit da
+  advisory DB.** O memo do rebuild sem fix era descartado inteiro sempre que a
+  advisory DB mudava, o que acontece quase todo dia: o step recompilava
+  `cargo-audit`, `cargo-update` e `cargo-outdated` (~12 min) em todo run para
+  reencontrar as mesmas CVEs. O memo agora guarda os IDs das advisories que
+  persistiram e só força o rebuild quando aparece uma advisory nova para
+  aquele binário (ou quando o TTL ou a versão do crate mudam).
+- **Crash saciado em `COREDUMP_IGNORE_EXE` com nome longo não reabre warn no
+  `Doctor: journal erros críticos`.** O journal mostra o nome do processo
+  cortado em 15 caracteres (`WebKitNetworkPr`), então o padrão gerado a partir
+  de `WebKitNetworkProcess` nunca casava.
+- **Resumo: versão longa de pacote não quebra mais o alinhamento (#211).** Uma
+  linha de "Pacotes alterados" que não cabe na largura passa a versão nova
+  para a linha de baixo, sob a coluna de versões, em vez de cair na quebra
+  genérica que colapsava o espaçamento.
 
 ## [4.7.0] - 2026-12-04
 ### Corrigido

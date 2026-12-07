@@ -1015,6 +1015,31 @@ parse_cargo_risk_bins() {
   # kcov-excl-stop
 }
 
+# Advisories por binário na saída de `cargo audit bin`: uma linha
+# "<bin>\t<ID1,ID2,…>" (IDs ordenados, sem repetição). O cargo-audit imprime os
+# blocos "ID: RUSTSEC-…" de um binário antes das linhas "… found in <path>"
+# dele, então os IDs acumulados até essa linha pertencem àquele binário.
+parse_cargo_risk_ids() {
+  awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    $1 == "ID:" && $2 ~ /^RUSTSEC-/ { pending[$2] = 1; next }
+    / found in / {
+      bin = $NF; sub(/^.*\//, "", bin)
+      for (id in pending) { if (!((bin, id) in seen)) { seen[bin, id] = 1; ids[bin] = ids[bin] "," id } }
+      split("", pending)
+    }
+    END {
+      for (bin in ids) {
+        n = split(substr(ids[bin], 2), a, ",")
+        for (i = 2; i <= n; i++) { v = a[i]; for (j = i - 1; j >= 1 && a[j] > v; j--) a[j + 1] = a[j]; a[j + 1] = v }
+        out = a[1]; for (i = 2; i <= n; i++) out = out "," a[i]
+        print bin "\t" out
+      }
+    }
+  ' | sort
+  # kcov-excl-stop
+}
+
 # Classifica um binário cargo: imprime "toolchain" (gerenciado por rustup/pacman,
 # NÃO por `cargo install-update`) ou "cargo" (instalado via `cargo install`).
 classify_cargo_bin() {

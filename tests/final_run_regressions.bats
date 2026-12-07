@@ -45,21 +45,24 @@ EOF
   [ "$status" -eq "$RC_WARN" ]
 }
 
-@test "memo Rust não oculta riscos nem dispensa rebuild após advisory DB mudar" {
+@test "memo Rust: commit novo na advisory DB não refaz rebuild; advisory nova refaz" {
+  # Regressão: o memo era invalidado a cada commit da advisory DB (quase
+  # diário) e o step refazia ~12 min de rebuild em todo run para reencontrar
+  # as mesmas CVEs. Só uma advisory nova para o binário deve forçar o rebuild.
   mkdir -p "$CARGO_HOME/advisory-db"
   git -C "$CARGO_HOME/advisory-db" init -q
   git -C "$CARGO_HOME/advisory-db" -c user.name=Test -c user.email=test@example.invalid commit -qm initial --allow-empty
-  _rust_rebuild_memo_record cargo-audit 0.22.2
-  _rust_rebuild_memo_skip cargo-audit 0.22.2
+  _rust_rebuild_memo_record cargo-audit 0.22.2 RUSTSEC-2026-0574
   git -C "$CARGO_HOME/advisory-db" -c user.name=Test -c user.email=test@example.invalid commit -qm new --allow-empty
-  run _rust_rebuild_memo_skip cargo-audit 0.22.2
+  run _rust_rebuild_memo_skip cargo-audit 0.22.2 RUSTSEC-2026-0574
+  [ "$status" -eq 0 ]
+  run _rust_rebuild_memo_skip cargo-audit 0.22.2 RUSTSEC-2026-0574,RUSTSEC-2026-0700
   [ "$status" -eq 1 ]
   AUTO_FIX_RUST_CVES=1 ASSUME_YES=1
-  _rust_collect_vuln_bins() { printf 'cargo-audit\n'; }
+  _rust_collect_vuln_bins() { printf 'cargo-audit\tRUSTSEC-2026-0574\n' > "$(_rust_cve_ids_file)"; printf 'cargo-audit\n'; }
   _rust_run_capture() { printf 'No packages need updating.\n'; }
   has() { return 0; }
   cargo() { printf 'cargo-audit v0.22.2:\n    cargo-audit\n'; }
-  _rust_rebuild_memo_record cargo-audit 0.22.2
   run_logged() { return 99; }
   run autofix_rust_cves
   [ "$status" -eq "$RC_WARN" ]
