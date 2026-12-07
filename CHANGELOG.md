@@ -4,6 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.7.3] - 2026-12-07
 ### Corrigido
 
 - `Atualizar TokenSave`: a 7.18 não reconhece o instalador de um binário de
