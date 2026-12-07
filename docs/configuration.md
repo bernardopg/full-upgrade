@@ -92,7 +92,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | --- | --- | --- |
 | `FULL_UPGRADE_PIP_USER_IGNORE` | vazio | Pacotes `pip --user` fora do update. `poetry-core` entra sozinho quando o Poetry o fixa. |
 | `FULL_UPGRADE_UV_TOOL_HOLD_IGNORE` | vazio | Ferramentas uv fixadas de propósito: o step não acusa que estão atrás do PyPI. |
-| `RUST_CVE_REBUILD_TTL_D` | `7` | Dias antes de repetir um rebuild cargo que não corrigiu a CVE. |
+| `RUST_CVE_REBUILD_TTL_D` | `7` | Dias antes de repetir um rebuild cargo que não corrigiu a CVE. Uma advisory nova para o binário força o rebuild antes disso. |
 | `GCLOUD_BIN`, `COPILOT_BIN`, `MIMO_BIN`, `CLIPROXYAPI_BIN`, `OPENCLAW_BIN`, `RTK_BIN`, `ORCA_IDE_BIN` | auto | Overrides de binário. |
 | `BURPSUITE_JAVA_BIN` | auto | Java do fallback de instalação do Burp. |
 
@@ -135,7 +135,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `BOOT_TIME_WARN_S` | `60` | Alerta se o boot exceder N segundos. |
 | `FWUPD_HSI_MIN` | `2` | Avisa se o nível HSI ficar abaixo. `1` ou `0` silencia máquina já avaliada. |
 | `STALE_SERVICES_IGNORE` | vazio | Units (globs) fora da auditoria de libs antigas e do `--restart-services`. |
-| `COREDUMP_IGNORE_EXE` | vazio | Executáveis (globs) cujos crashes recorrentes são esperados. |
+| `COREDUMP_IGNORE_EXE` | vazio | Executáveis (globs) cujos crashes recorrentes são esperados. Também silencia a linha "dumped core" no Doctor de journal, que mostra o nome cortado em 15 caracteres. |
 
 ### Auto-remediação (opt-in)
 

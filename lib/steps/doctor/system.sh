@@ -533,12 +533,21 @@ NOISE
   # uma linha priority=err por crash no journal. Sem espelhar a lista aqui,
   # o mesmo evento reabria warn no Doctor de journal — um único ffmpeg em
   # loop produzia centenas de "erros críticos" que o usuário já reconheceu.
-  local _exe _exe_re
+  # O journal mostra o comm do processo, que o kernel corta em 15 caracteres
+  # (TASK_COMM_LEN): "WebKitNetworkProcess" aparece como "(WebKitNetworkPr)".
+  # Um nome mais longo gera também o padrão do prefixo cortado; sem isso o
+  # crash saciado no Doctor de coredumps reabria warn no Doctor de journal.
+  local _exe _exe_re _form
+  local -a _forms
   for _exe in ${COREDUMP_IGNORE_EXE:-}; do
-    # Só o glob '*' é aceito como coringa; o resto vira literal para não
-    # transformar um nome com '.' ou '+' em padrão amplo demais.
-    _exe_re="$(sed -E 's/[][(){}.^$+?|\\]/\\&/g; s/\*/[^)]*/g' <<< "$_exe")"
-    printf 'Process [0-9]+ \(%s\) of user [0-9]+ (terminated abnormally|dumped core)\n' "$_exe_re"
+    _forms=("$_exe")
+    (( ${#_exe} > 15 )) && _forms+=("${_exe:0:15}")
+    for _form in "${_forms[@]}"; do
+      # Só o glob '*' é aceito como coringa; o resto vira literal para não
+      # transformar um nome com '.' ou '+' em padrão amplo demais.
+      _exe_re="$(sed -E 's/[][(){}.^$+?|\\]/\\&/g; s/\*/[^)]*/g' <<< "$_form")"
+      printf 'Process [0-9]+ \(%s\) of user [0-9]+ (terminated abnormally|dumped core)\n' "$_exe_re"
+    done
   done
 
   local noise_file="${XDG_CONFIG_HOME:-${HOME}/.config}/full-upgrade/journal-noise.txt"

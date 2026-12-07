@@ -194,6 +194,7 @@ _rust_collect_vuln_bins() {
   fi
   local risks
   risks="$(printf '%s\n' "$output" | parse_cargo_risk_bins)"
+  printf '%s\n' "$output" | parse_cargo_risk_ids > "$(_rust_cve_ids_file)" 2>/dev/null || true
   if (( rc != 0 )) && [[ -z "$risks" ]]; then
     return "$RC_WARN"
   fi
@@ -206,23 +207,45 @@ _rust_collect_vuln_bins() {
 # 14m19s num run real) e é determinístico enquanto nem o crate nem as deps dele
 # publicarem versão corrigida: cada run pagava o mesmo rebuild para reencontrar
 # exatamente as mesmas CVEs e fechar com a mesma nota informativa. O memo grava
-# "crate@versão foi rebuildado e a CVE persistiu" e pula o rebuild dentro da
-# janela de RUST_CVE_REBUILD_TTL_D dias.
+# "crate@versão foi rebuildado e estas advisories persistiram" e pula o rebuild
+# dentro da janela de RUST_CVE_REBUILD_TTL_D dias.
 # ponytail: janela por tempo em vez de invalidação exata — o fix pode chegar por
 # uma dependência nova sem o crate mudar de versão, então o TTL garante uma nova
 # tentativa periódica sem precisar rastrear o grafo de deps.
+#
+# Linha do memo: <crate>\t<versão>\t<epoch>\t<IDs separados por vírgula>.
+# A invalidação é por advisory, não pela revisão da advisory DB: a DB ganha
+# commits quase todo dia, e invalidar o memo inteiro a cada commit refazia os
+# três rebuilds (~12 min) em todo run para reencontrar as mesmas CVEs. Agora só
+# uma advisory nova PARA AQUELE BINÁRIO força o rebuild — é o único caso em que
+# a resolução fresca pode trazer algo que a tentativa anterior não viu.
+
 _rust_rebuild_memo_file() {
   printf '%s/rust-cve-rebuild-nofix.tsv' "${LOG_DIR:-$HOME/.cache/system-upgrade}"
+}
+
+# Sidecar do run com as advisories por binário da última auditoria
+# (`bin\tID1,ID2`), escrito por _rust_collect_vuln_bins. Arquivo, não variável:
+# a coleta roda em command substitution e uma global se perderia.
+_rust_cve_ids_file() {
+  printf '%s/.rust-cve-ids-%s' "${LOG_DIR:-$HOME/.cache/system-upgrade}" "${RUN_ID:-$$}"
+}
+
+# IDs (vírgula) da última auditoria para o binário $1; vazio se desconhecido.
+_rust_cve_ids_for_bin() {
+  local f; f="$(_rust_cve_ids_file)"
+  [[ -r "$f" ]] || return 0
+  awk -F'\t' -v b="$1" '$1 == b { print $2; exit }' "$f"
 }
 
 # Puro: existe entrada <crate>\t<versão>\t<epoch> dentro do TTL?
 # $1=conteúdo do memo  $2=crate  $3=versão  $4=agora(epoch)  $5=ttl em dias
 rust_rebuild_memo_is_fresh() {
-  local memo="$1" crate="$2" ver="$3" now="$4" ttl="$5" c v ts
+  local memo="$1" crate="$2" ver="$3" now="$4" ttl="$5" c v ts _ids
   [[ -n "$crate" && -n "$ver" ]] || return 1
   [[ "$now" =~ ^[0-9]+$ && "$ttl" =~ ^[0-9]+$ ]] || return 1
   (( ttl > 0 )) || return 1
-  while IFS=$'\t' read -r c v ts; do
+  while IFS=$'\t' read -r c v ts _ids; do
     [[ "$c" == "$crate" && "$v" == "$ver" ]] || continue
     [[ "$ts" =~ ^[0-9]+$ ]] || continue
     (( now - ts < ttl * 86400 )) && return 0
@@ -230,48 +253,55 @@ rust_rebuild_memo_is_fresh() {
   return 1
 }
 
-# Puro: devolve o memo com a entrada do crate substituída pela atual (uma linha
-# por crate — versões antigas não se acumulam).
-rust_rebuild_memo_upsert() {
-  local memo="$1" crate="$2" ver="$3" now="$4" c v ts
-  while IFS=$'\t' read -r c v ts; do
-    [[ -n "$c" && "$c" != "$crate" && -n "$ts" ]] || continue
-    printf '%s\t%s\t%s\n' "$c" "$v" "$ts"
+# Puro: as advisories atuais ($3, vírgula) já estavam todas na tentativa
+# gravada para o crate $2? Lista atual vazia ou entrada sem IDs (formato antigo)
+# = desconhecido → rc 1, e o rebuild roda: na dúvida, faz o trabalho.
+rust_rebuild_memo_covers() {
+  local memo="$1" crate="$2" current="$3" c v ts ids id
+  [[ -n "$crate" && -n "$current" ]] || return 1
+  while IFS=$'\t' read -r c v ts ids; do
+    [[ "$c" == "$crate" ]] || continue
+    [[ -n "$ids" ]] || return 1
+    for id in ${current//,/ }; do
+      [[ ",${ids}," == *",${id},"* ]] || return 1
+    done
+    return 0
   done <<< "$memo"
-  printf '%s\t%s\t%s\n' "$crate" "$ver" "$now"
+  return 1
 }
 
+# Puro: devolve o memo com a entrada do crate substituída pela atual (uma linha
+# por crate — versões antigas não se acumulam). $5=IDs (vírgula) que persistiram.
+# Linhas sem timestamp (ex.: o cabeçalho "# advisory-db" do formato antigo) somem.
+rust_rebuild_memo_upsert() {
+  local memo="$1" crate="$2" ver="$3" now="$4" new_ids="${5:-}" c v ts ids
+  while IFS=$'\t' read -r c v ts ids; do
+    [[ -n "$c" && "$c" != "$crate" && "$ts" =~ ^[0-9]+$ ]] || continue
+    printf '%s\t%s\t%s\t%s\n' "$c" "$v" "$ts" "$ids"
+  done <<< "$memo"
+  printf '%s\t%s\t%s\t%s\n' "$crate" "$ver" "$now" "$new_ids"
+}
+
+# rc 0 = pular o rebuild de $1@$2: tentativa fresca gravada e nenhuma advisory
+# nova ($3, IDs atuais do binário) desde então.
 _rust_rebuild_memo_skip() {
-  local f; f="$(_rust_rebuild_memo_file)"
+  local f memo; f="$(_rust_rebuild_memo_file)"
   [[ -r "$f" ]] || return 1
-  local db_revision
-  db_revision="$(git -C "${CARGO_HOME:-$HOME/.cargo}/advisory-db" rev-parse HEAD 2>/dev/null || true)"
-  if [[ -n "$db_revision" ]] && ! grep -qxF "# advisory-db ${db_revision}" "$f"; then
-    return 1
-  fi
-  rust_rebuild_memo_is_fresh "$(cat "$f" 2>/dev/null)" "$1" "$2" \
-    "$(date +%s)" "${RUST_CVE_REBUILD_TTL_D:-7}"
+  memo="$(cat "$f" 2>/dev/null)"
+  rust_rebuild_memo_is_fresh "$memo" "$1" "$2" \
+    "$(date +%s)" "${RUST_CVE_REBUILD_TTL_D:-7}" || return 1
+  rust_rebuild_memo_covers "$memo" "$1" "${3:-}"
 }
 
-# Conteúdo novo do memo: cabeçalho da advisory DB + entradas com o crate atualizado.
-_rust_rebuild_memo_render() {
-  printf '# advisory-db %s\n' "$1"
-  rust_rebuild_memo_upsert "$2" "$3" "$4" "$(date +%s)"
-}
-
+# $1=crate $2=versão $3=IDs (vírgula) que persistiram após o rebuild.
 _rust_rebuild_memo_record() {
-  local f cur="" db_revision
+  local f cur=""
   f="$(_rust_rebuild_memo_file)"
   [[ -r "$f" ]] && cur="$(cat "$f" 2>/dev/null)"
   # if explícito em vez de A && B || C (SC2015): aqui a semântica é "qualquer
   # falha no upsert ou no mv descarta o .tmp", e o encadeamento com || esconde
   # que o rm também roda quando o mv falha após upsert bem-sucedido.
-  db_revision="$(git -C "${CARGO_HOME:-$HOME/.cargo}/advisory-db" rev-parse HEAD 2>/dev/null || true)"
-  # Advisory DB nova invalida todas as tentativas antigas, inclusive CVEs novas.
-  if [[ -n "$db_revision" ]] && ! grep -qxF "# advisory-db ${db_revision}" <<<"$cur"; then
-    cur=""
-  fi
-  if _rust_rebuild_memo_render "$db_revision" "$cur" "$1" "$2" > "${f}.tmp" 2>/dev/null &&
+  if rust_rebuild_memo_upsert "$cur" "$1" "$2" "$(date +%s)" "${3:-}" > "${f}.tmp" 2>/dev/null &&
     mv -f "${f}.tmp" "$f" 2>/dev/null; then
     return 0
   fi
@@ -526,8 +556,8 @@ autofix_rust_cves() {
       continue
     fi
     crate_ver="$(cargo_crate_version "$crate" "$install_list")"
-    if _rust_rebuild_memo_skip "$crate" "$crate_ver"; then
-      log "    ${crate} v${crate_ver}: rebuild com resolução fresca já tentado nos últimos ${RUST_CVE_REBUILD_TTL_D:-7}d e a CVE persistiu; pulando o rebuild."
+    if _rust_rebuild_memo_skip "$crate" "$crate_ver" "$(_rust_cve_ids_for_bin "$b")"; then
+      log "    ${crate} v${crate_ver}: rebuild com resolução fresca já tentado nos últimos ${RUST_CVE_REBUILD_TTL_D:-7}d, sem advisory nova desde então; pulando o rebuild."
       memo_skipped+=("$b")
       continue
     fi
@@ -577,7 +607,8 @@ autofix_rust_cves() {
   for b in "${after_cargo[@]}"; do
     [[ -n "${rebuilt_ver[$b]+x}" ]] || continue
     IFS=$'\t' read -r crate crate_ver <<< "${rebuilt_ver[$b]}"
-    [[ -n "$crate" && -n "$crate_ver" ]] && _rust_rebuild_memo_record "$crate" "$crate_ver"
+    [[ -n "$crate" && -n "$crate_ver" ]] &&
+      _rust_rebuild_memo_record "$crate" "$crate_ver" "$(_rust_cve_ids_for_bin "$b")"
   done
 
   if (( ${#rebuild_failed[@]} == 0 )); then

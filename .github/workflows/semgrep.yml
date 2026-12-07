@@ -67,8 +67,9 @@ jobs:
           import semgrep.telemetry  # noqa: F401
           assert version('opentelemetry-api') == version('opentelemetry-sdk')
           # Override de wcmatch (CVE-2026-132276): ignores do Semgrep usam wcmatch.glob.
+          # Acompanha o pin de requirements-semgrep-overrides.txt.
           import wcmatch.glob  # noqa: F401
-          assert version('wcmatch') == '11.2'
+          assert version('wcmatch') == '12.0.4'
           print('Semgrep MCP compatibility OK:', version('semgrep'), version('mcp'),
                 'opentelemetry', version('opentelemetry-sdk'))
           PY

@@ -191,6 +191,24 @@ stable-x86_64-unknown-linux-gnu updated - rustc 1.98.0 (from rustc 1.97.1)'
   [ "$status" -eq 1 ]
 }
 
+@test "memo: covers exige todas as advisories atuais na tentativa gravada" {
+  memo="$(printf 'cargo-audit\t0.23.0\t1000\tRUSTSEC-2026-0574,RUSTSEC-2026-0575\nvelho\t1.0\t1000\n')"
+  run rust_rebuild_memo_covers "$memo" cargo-audit RUSTSEC-2026-0575
+  [ "$status" -eq 0 ]
+  run rust_rebuild_memo_covers "$memo" cargo-audit RUSTSEC-2026-0575,RUSTSEC-2026-0600
+  [ "$status" -eq 1 ]
+  run rust_rebuild_memo_covers "$memo" velho RUSTSEC-2026-0001
+  [ "$status" -eq 1 ]
+  run rust_rebuild_memo_covers "$memo" ausente RUSTSEC-2026-0001
+  [ "$status" -eq 1 ]
+}
+
+@test "memo: is_fresh lê a linha com coluna de IDs" {
+  memo="$(printf 'cargo-outdated\t0.19.0\t1000\tRUSTSEC-2026-0001\n')"
+  run rust_rebuild_memo_is_fresh "$memo" cargo-outdated 0.19.0 1001 7
+  [ "$status" -eq 0 ]
+}
+
 @test "memo: upsert mantém uma linha por crate e atualiza versão/timestamp" {
   memo="$(printf 'cargo-outdated\t0.19.0\t1000\nripgrep\t14.1.0\t900\n')"
   run rust_rebuild_memo_upsert "$memo" cargo-outdated 0.20.0 2000
@@ -203,10 +221,16 @@ stable-x86_64-unknown-linux-gnu updated - rustc 1.98.0 (from rustc 1.97.1)'
 
 @test "memo: gravado em disco pula o rebuild no run seguinte" {
   LOG_DIR="$(mktemp -d)"
-  _rust_rebuild_memo_record cargo-outdated 0.19.0
-  run _rust_rebuild_memo_skip cargo-outdated 0.19.0
+  _rust_rebuild_memo_record cargo-outdated 0.19.0 RUSTSEC-2026-0001,RUSTSEC-2026-0002
+  run _rust_rebuild_memo_skip cargo-outdated 0.19.0 RUSTSEC-2026-0002
   [ "$status" -eq 0 ]
-  run _rust_rebuild_memo_skip cargo-outdated 0.20.0
+  run _rust_rebuild_memo_skip cargo-outdated 0.20.0 RUSTSEC-2026-0002
+  [ "$status" -eq 1 ]
+  # Advisory nova para o binário: a resolução fresca pode trazer o fix.
+  run _rust_rebuild_memo_skip cargo-outdated 0.19.0 RUSTSEC-2026-0002,RUSTSEC-2026-0099
+  [ "$status" -eq 1 ]
+  # IDs atuais desconhecidos: na dúvida, rebuilda.
+  run _rust_rebuild_memo_skip cargo-outdated 0.19.0 ""
   [ "$status" -eq 1 ]
   rm -rf "$LOG_DIR"
 }
