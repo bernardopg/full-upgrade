@@ -710,6 +710,17 @@ _mock_coredumpctl() {
   [ "$status" -eq 0 ]
 }
 
+@test "journal noise: nome com mais de 15 caracteres casa com o comm cortado do journal" {
+  # Regressão: WebKitNetworkProcess saciado no Doctor de coredumps reabria warn
+  # no Doctor de journal, que mostra o comm cortado pelo kernel.
+  local pats
+  pats="$(COREDUMP_IGNORE_EXE="WebKitNetworkProcess" journal_noise_patterns | grep 'WebKit')"
+  run grep -qE "$pats" <<< 'Process 214075 (WebKitNetworkPr) of user 1000 dumped core.'
+  [ "$status" -eq 0 ]
+  run grep -qE "$pats" <<< 'Process 214075 (WebKitNetworkXY) of user 1000 dumped core.'
+  [ "$status" -ne 0 ]
+}
+
 @test "journal noise: pidref transitório do systemd é ruído embutido" {
   run journal_noise_patterns
   [ "$status" -eq 0 ]
