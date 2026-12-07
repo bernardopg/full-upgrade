@@ -124,6 +124,26 @@ _summary_footer_fixture() {
   [ "$cols" -eq 1 ]
 }
 
+@test "print_pkg_changes: versão longa que não cabe desce sem perder a coluna (#211)" {
+  QUIET=0; LOG_FILE=/dev/null; COLUMNS=80
+  before="${BATS_TEST_TMPDIR}/before"; after="${BATS_TEST_TMPDIR}/after"
+  printf '%s\n' "nvidia-utils 620.70.06-1" "rex 0.0.1795019727_gde27ab-1" "python-very-long-package-name-here 1.4.262-1" > "$before"
+  printf '%s\n' "nvidia-utils 620.73.04-1" "rex 0.0.1795082071_g81393a-1" "python-very-long-package-name-here 1.4.263-1" > "$after"
+  run print_pkg_changes "$before" "$after"
+  [ "$status" -eq 0 ]
+  plain="$(printf '%s\n' "$output" | sed -E 's/\x1b\[[0-9;]*m//g')"
+  # Nenhuma linha passa de 80 colunas.
+  [ "$(printf '%s\n' "$plain" | awk '{ if (length($0) > 80) n++ } END { print n + 0 }')" -eq 0 ]
+  # A versão antiga do rex fica na mesma coluna das outras versões.
+  cols="$(printf '%s\n' "$plain" | grep -E '^    ↑ ' | awk '{ print index($0, $3) }' | sort -u | wc -l)"
+  [ "$cols" -eq 1 ]
+  # A versão nova desce para a linha seguinte, alinhada sob a coluna de versões.
+  vcol="$(printf '%s\n' "$plain" | grep -E '^    ↑ rex' | awk '{ print index($0, $3) }')"
+  next="$(printf '%s\n' "$plain" | grep -A1 -E '^    ↑ rex' | tail -1)"
+  [ "$(awk '{ print index($0, "→") }' <<<"$next")" -eq "$vcol" ]
+  [[ "$next" == *"0.0.1795082071_g81393a-1"* ]]
+}
+
 # ── Pulados: o motivo diz se a ausência é esperada ────────────────────────────
 
 @test "print_summary: pulados mostram o motivo alinhado depois do nome" {

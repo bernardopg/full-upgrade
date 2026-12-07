@@ -667,7 +667,8 @@ print_pkg_changes() {
   local up_color="$C_DIM"; (( up > 0 )) && up_color="$C_GREEN"
   log_always "  ${C_BOLD}Pacotes alterados${C_RESET} (${up_color}${up} atualizado(s)${C_RESET}, ${ins} instalado(s), ${rem} removido(s))"
 
-  local shown=0 max=30 tag a b c namew=0
+  local shown=0 max=30 tag a b c namew=0 width vercol
+  width="$(ui_width)"
   # Alinhar a coluna de versões pela maior nome da lista (o catálogo de steps
   # alinha por ui_fit; aqui "lld" e "extra-codem-modules" no mesmo bloco
   # deixavam as versões em colunas tortas).
@@ -675,6 +676,8 @@ print_pkg_changes() {
     [[ -n "$tag" ]] || continue
     (( ${#a} > namew )) && namew=${#a}
   done <<< "$diff"
+  # Coluna onde começa a versão: "    ↑ " + nome alinhado + 2 espaços.
+  vercol=$(( 6 + namew + 2 ))
   while read -r tag a b c; do
     [[ -n "$tag" ]] || continue
     if (( shown >= max )); then
@@ -682,7 +685,17 @@ print_pkg_changes() {
       break
     fi
     case "$tag" in
-      U) log_always "    ${C_GREEN}↑${C_RESET} $(ui_pad "${a}" "$namew")  ${C_DIM}${b} → ${c}${C_RESET}" ;;
+      U)
+        # Versão longa (pacotes -git) que não cabe na largura: a quebra genérica
+        # do log_always re-tokenizava a linha e colapsava o alinhamento. A
+        # versão nova desce para a linha de baixo, sob a coluna de versões.
+        if (( vercol + ${#b} + 3 + ${#c} > width )); then
+          log_always "    ${C_GREEN}↑${C_RESET} $(ui_pad "${a}" "$namew")  ${C_DIM}${b}${C_RESET}"
+          log_always "$(ui_pad "" "$vercol")${C_DIM}→ ${c}${C_RESET}"
+        else
+          log_always "    ${C_GREEN}↑${C_RESET} $(ui_pad "${a}" "$namew")  ${C_DIM}${b} → ${c}${C_RESET}"
+        fi
+        ;;
       I) log_always "    ${C_CYAN}+${C_RESET} $(ui_pad "${a}" "$namew")  ${C_DIM}${b}${C_RESET}" ;;
       R) log_always "    ${C_RED}−${C_RESET} $(ui_pad "${a}" "$namew")  ${C_DIM}${b}${C_RESET}" ;;
     esac
