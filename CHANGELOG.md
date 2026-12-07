@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- **`Atualizar imagens Docker` ignora container one-off do `docker compose
+  run`.** Uma tarefa em andamento (`streamworks-job-vod`, rodada a partir do
+  serviço `scheduler`) virava todo com a remediação de recriar o serviço, que
+  não toca o one-off. Ele termina sozinho e o próximo `run` já usa a imagem
+  nova.
+- **`Auto-remediar CVEs de toolchain Rust` reconstrói cada crate uma vez só.**
+  O `cargo-update` instala dois binários vulneráveis (`cargo-install-update` e
+  `cargo-install-update-config`), e o step rodava `cargo install --force
+  cargo-update` duas vezes no mesmo run.
 
 ## [4.7.1] - 2026-12-07
 ### Corrigido
