@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.7.1] - 2026-12-07
 ### Corrigido
 
 - **`Auto-remediar CVEs de toolchain Rust` não refaz rebuild a cada commit da
