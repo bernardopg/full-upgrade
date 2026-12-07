@@ -546,7 +546,7 @@ autofix_rust_cves() {
   # a CVE sem depender de release novo do upstream.
   local install_list crate crate_ver rebuilt=0
   local -a rebuild_failed=() memo_skipped=()
-  local -A rebuilt_ver=()
+  local -A rebuilt_ver=() crate_done=()
   install_list="$(cargo install --list 2>/dev/null)"
   for b in "${after_cargo[@]}"; do
     crate="$(cargo_crate_for_bin "$b" "$install_list")"
@@ -556,17 +556,31 @@ autofix_rust_cves() {
       continue
     fi
     crate_ver="$(cargo_crate_version "$crate" "$install_list")"
+    # Um crate instala vários binários (cargo-update: cargo-install-update e
+    # cargo-install-update-config). O primeiro decide; repetir o rebuild do
+    # mesmo crate custava minutos para nada.
+    if [[ -n "${crate_done[$crate]+x}" ]]; then
+      case "${crate_done[$crate]}" in
+        rebuilt) rebuilt_ver["$b"]="${crate}"$'\t'"$crate_ver" ;;
+        skipped) memo_skipped+=("$b") ;;
+        failed) rebuild_failed+=("$b") ;;
+      esac
+      continue
+    fi
     if _rust_rebuild_memo_skip "$crate" "$crate_ver" "$(_rust_cve_ids_for_bin "$b")"; then
       log "    ${crate} v${crate_ver}: rebuild com resolução fresca já tentado nos últimos ${RUST_CVE_REBUILD_TTL_D:-7}d, sem advisory nova desde então; pulando o rebuild."
       memo_skipped+=("$b")
+      crate_done["$crate"]=skipped
       continue
     fi
     log "  Rebuild com resolução fresca de dependências: cargo install --force ${crate}"
     if _rust_rebuild_crate "$crate" "$crate_ver"; then
       rebuilt=1
       rebuilt_ver["$b"]="${crate}"$'\t'"$crate_ver"
+      crate_done["$crate"]=rebuilt
     else
       rebuild_failed+=("$b")
+      crate_done["$crate"]=failed
     fi
   done
 

@@ -72,7 +72,7 @@ _docker_scan_stale_containers() {
   DOCKER_STALE_CONTAINERS=() DOCKER_UNVERIFIED=()
   unset DOCKER_STALE_COMPOSE
   declare -gA DOCKER_STALE_COMPOSE=()
-  local name img imgid dir svc project files current_id ids cid metadata key
+  local name img imgid dir svc project files oneoff current_id ids cid metadata key
   if ! ids="$(docker ps -q 2>/dev/null)"; then
     DOCKER_UNVERIFIED+=("listagem de containers")
   fi
@@ -80,12 +80,17 @@ _docker_scan_stale_containers() {
     [[ -n "$cid" ]] || continue
     # Separador \x1f (US), não tab: tab é espaço para o `read`, e um rótulo
     # vazio no meio deslocaria os campos seguintes (arquivos virando projeto).
-    if ! metadata="$(docker container inspect "$cid" --format $'{{.Name}}\x1f{{.Config.Image}}\x1f{{.Image}}\x1f{{index .Config.Labels "com.docker.compose.project.working_dir"}}\x1f{{index .Config.Labels "com.docker.compose.service"}}\x1f{{index .Config.Labels "com.docker.compose.project"}}\x1f{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2>/dev/null)"; then
+    if ! metadata="$(docker container inspect "$cid" --format $'{{.Name}}\x1f{{.Config.Image}}\x1f{{.Image}}\x1f{{index .Config.Labels "com.docker.compose.project.working_dir"}}\x1f{{index .Config.Labels "com.docker.compose.service"}}\x1f{{index .Config.Labels "com.docker.compose.project"}}\x1f{{index .Config.Labels "com.docker.compose.project.config_files"}}\x1f{{index .Config.Labels "com.docker.compose.oneoff"}}' 2>/dev/null)"; then
       DOCKER_UNVERIFIED+=("$cid")
       continue
     fi
-    dir="" svc="" project="" files=""
-    IFS=$'\x1f' read -r name img imgid dir svc project files <<<"$metadata"
+    dir="" svc="" project="" files="" oneoff=""
+    IFS=$'\x1f' read -r name img imgid dir svc project files oneoff <<<"$metadata"
+    # Container de `docker compose run` (rótulo oneoff=True): é uma tarefa em
+    # andamento, não o serviço. Recriar o serviço não o toca, então mandá-lo
+    # para a lista gerava um todo cuja remediação não resolvia; ele termina e
+    # some sozinho, e o próximo `run` já usa a imagem nova.
+    [[ "$oneoff" == "True" ]] && continue
     if [[ -z "$img" || -z "$imgid" ]] \
         || ! current_id="$(docker image inspect "$img" --format '{{.Id}}' 2>/dev/null)" \
         || [[ -z "$current_id" ]]; then

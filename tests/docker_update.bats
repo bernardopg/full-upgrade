@@ -17,6 +17,7 @@ setup() {
   MOCK_COMPOSE_SVC=''
   MOCK_COMPOSE_NAME=''
   MOCK_COMPOSE_FILES=''
+  MOCK_ONEOFF=''
   MOCK_RECREATED="${BATS_TEST_TMPDIR}/recreated"
   MOCK_COMPOSE_RC=0
   STEP_REASON=''
@@ -41,7 +42,7 @@ setup() {
       'container inspect '*)
         (( MOCK_INSPECT_FAIL )) && return 1
         if (( MOCK_STALE )) && [[ ! -e "$MOCK_RECREATED" ]]; then
-          printf '/web\x1fcaddy:2.11-alpine\x1fsha256:old\x1f%s\x1f%s\x1f%s\x1f%s\n' "$MOCK_COMPOSE_DIR" "$MOCK_COMPOSE_SVC" "$MOCK_COMPOSE_NAME" "$MOCK_COMPOSE_FILES"
+          printf '/web\x1fcaddy:2.11-alpine\x1fsha256:old\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$MOCK_COMPOSE_DIR" "$MOCK_COMPOSE_SVC" "$MOCK_COMPOSE_NAME" "$MOCK_COMPOSE_FILES" "$MOCK_ONEOFF"
         else
           printf '/web\x1fcaddy:2.11-alpine\x1fsha256:new\n'
         fi ;;
@@ -286,4 +287,16 @@ setup() {
   [ "$rc" -eq 1 ]
   [[ "$STEP_REASON" == *"httpd:2"* ]]
   [[ "$STEP_REASON" != *"alpine"* ]]
+}
+
+@test "Docker: container one-off do compose run com imagem antiga não vira todo" {
+  # Regressão: streamworks-job-vod (docker compose run do serviço scheduler)
+  # virou todo com remediação de recriar o scheduler, que não toca o one-off.
+  MOCK_STALE=1 MOCK_COMPOSE_DIR=/srv/app MOCK_COMPOSE_SVC=scheduler MOCK_COMPOSE_NAME=app MOCK_ONEOFF=True
+  _docker_scan_stale_containers
+  [ "${#DOCKER_STALE_CONTAINERS[@]}" -eq 0 ]
+  [ "${#DOCKER_STALE_COMPOSE[@]}" -eq 0 ]
+  MOCK_ONEOFF=False
+  _docker_scan_stale_containers
+  [ "${#DOCKER_STALE_CONTAINERS[@]}" -eq 1 ]
 }

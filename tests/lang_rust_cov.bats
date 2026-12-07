@@ -347,3 +347,18 @@ Crate: foo" 0
   [ "$status" -eq "$RC_WARN" ]
   [[ "$output" == *"Rebuild indisponível/falhou para: tokei"* ]]
 }
+
+@test "autofix: crate com dois binários vulneráveis é reconstruído uma vez só" {
+  # Regressão: cargo-install-update e cargo-install-update-config (crate
+  # cargo-update) disparavam dois `cargo install --force cargo-update`.
+  _autofix_env
+  stub cargo-install-update 0 ""
+  stub_script cargo 'case "$1 $2" in "install --list") printf "cargo-update v1.0:\n    cargo-install-update\n    cargo-install-update-config\n" ;; esac'
+  _rust_collect_vuln_bins() { printf 'cargo-install-update\ncargo-install-update-config\n'; }
+  REBUILDS="$BATS_TEST_TMPDIR/rebuilds"
+  _rust_rebuild_crate() { echo "$1" >> "$REBUILDS"; return 0; }
+  run autofix_rust_cves
+  [ "$status" -eq "$RC_WARN" ]
+  [ "$(wc -l < "$REBUILDS")" -eq 1 ]
+  grep -q $'^cargo-update\t1.0\t' "$LOG_DIR/rust-cve-rebuild-nofix.tsv"
+}
