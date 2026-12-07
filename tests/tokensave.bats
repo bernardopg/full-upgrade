@@ -9,10 +9,11 @@ setup() {
 
 @test "update_tokensave: usa self-updater oficial e confirma versão" {
   local fake="${BATS_TEST_TMPDIR}/tokensave" calls="${BATS_TEST_TMPDIR}/calls"
-  printf '#!/usr/bin/env bash\n[[ "$1" == "--version" ]] && { echo "tokensave 7.6.0"; exit 0; }\n' > "$fake"
+  printf '#!/usr/bin/env bash\n[[ "$1" == "--version" ]] && { cat "%s/ver"; exit 0; }\n' "$BATS_TEST_TMPDIR" > "$fake"
   chmod +x "$fake"
+  echo "tokensave 7.6.0" > "$BATS_TEST_TMPDIR/ver"
   TOKENSAVE_BIN="$fake"
-  _retry() { shift; printf '%s\n' "$*" >> "$calls"; return 0; }
+  _retry() { shift; printf '%s\n' "$*" >> "$calls"; echo "tokensave 7.7.0" > "$BATS_TEST_TMPDIR/ver"; return 0; }
   _tokensave_latest_version() { echo 7.7.0; }
   export TOKENSAVE_BIN calls
 
@@ -67,4 +68,43 @@ setup() {
   update_tokensave >/dev/null && rc=0 || rc=$?
   [ "$rc" -eq "$RC_WARN" ]
   [[ "$STEP_REASON" == *"limite da API"* ]]
+}
+
+# Caso real (2026-12-07): a 7.18 não reconhece o instalador de um binário de
+# release em ~/.local/bin, imprime a dica de `--standalone` e sai com rc 0. O
+# step ficava verde com o TokenSave parado em 7.18.0 e a 7.19.1 publicada.
+@test "update_tokensave: instalador não reconhecido => tenta upgrade --standalone" {
+  local fake="${BATS_TEST_TMPDIR}/tokensave" calls="${BATS_TEST_TMPDIR}/calls"
+  printf '#!/usr/bin/env bash\n[[ "$1" == "--version" ]] && { cat "%s/ver"; exit 0; }\n' "$BATS_TEST_TMPDIR" > "$fake"
+  chmod +x "$fake"
+  echo "tokensave 7.18.0" > "$BATS_TEST_TMPDIR/ver"
+  TOKENSAVE_BIN="$fake"
+  _retry() {
+    shift; printf '%s\n' "$*" >> "$calls"
+    if [[ "$*" == *--standalone* ]]; then
+      echo "tokensave 7.19.1" > "$BATS_TEST_TMPDIR/ver"; echo "Successfully upgraded to v7.19.1."
+    else
+      echo "Installer ownership could not be established. [...] use tokensave upgrade --standalone to verify and replace it"
+    fi
+    return 0
+  }
+  _tokensave_latest_version() { echo 7.19.1; }
+
+  run update_tokensave
+  [ "$status" -eq 0 ]
+  grep -q 'upgrade --standalone$' "$calls"
+  [[ "$output" == *"TokenSave após upgrade: tokensave 7.19.1"* ]]
+}
+
+@test "update_tokensave: rc 0 mas versão não mudou => RC_WARN, não ok" {
+  local fake="${BATS_TEST_TMPDIR}/tokensave"
+  printf '#!/usr/bin/env bash\necho "tokensave 7.18.0"\n' > "$fake"
+  chmod +x "$fake"
+  TOKENSAVE_BIN="$fake"
+  _retry() { echo "Installer ownership could not be established. use tokensave upgrade --standalone"; return 0; }
+  _tokensave_latest_version() { echo 7.19.1; }
+
+  update_tokensave >/dev/null && rc=0 || rc=$?
+  [ "$rc" -eq "$RC_WARN" ]
+  [[ "$STEP_REASON" == "tokensave 7.18.0 < 7.19.1"* ]]
 }

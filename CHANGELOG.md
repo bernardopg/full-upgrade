@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Corrigido
+
+- `Atualizar TokenSave`: a 7.18 não reconhece o instalador de um binário de
+  release em `~/.local/bin` e sai com 0 sem atualizar; o step ficava verde com
+  o TokenSave preso na 7.18.0. Agora cai em `tokensave upgrade --standalone`
+  (verifica o binário contra a release antes de trocar) e fecha em `warn` se a
+  versão instalada continuar abaixo da release publicada.
+
 ## [4.7.2] - 2026-12-07
 ### Corrigido
 

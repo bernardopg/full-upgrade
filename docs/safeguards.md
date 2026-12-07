@@ -82,7 +82,11 @@ Plugin com histórico reescrito upstream e árvore limpa é realinhado em
 - **Node/Electron:** updater com `ETIMEDOUT` tenta uma segunda vez sem a
   auto-seleção de família IPv6/IPv4.
 - **TokenSave:** sem acesso ao GitHub pelo updater, a API de releases é
-  consultada só para comparar versões; esse caminho nunca instala nada.
+  consultada só para comparar versões; esse caminho nunca instala nada. Um
+  binário de release avulso (o updater não reconhece o instalador e sai com 0)
+  é atualizado por `tokensave upgrade --standalone`, que confere o binário
+  atual contra a release antes de trocar. Se depois disso a versão ainda for
+  menor que a release publicada, o step fecha em `warn`, nunca em `ok`.
 - **Poetry:** quando o Poetry fixa `poetry-core`, o update de `pip --user` o
   ignora, evitando o ping-pong de versão entre os dois steps.
 - **Plugins do Claude Code:** o CLI é chamado sem os hooks de sessão do usuário
