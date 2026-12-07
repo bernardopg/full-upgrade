@@ -39,10 +39,26 @@ update_tokensave() {
     return 0
   fi
 
-  output="$(_retry 2 "$tokensave_bin" upgrade 2>&1)"
+  # stdin em /dev/null: com TTY o updater pergunta se mata os `tokensave serve`
+  # dos harnesses e travaria o step até o timeout. Sem TTY ele segue sem matar.
+  output="$(_retry 2 "$tokensave_bin" upgrade </dev/null 2>&1)"
   rc=$?
   # _retry já gravou a saída crua no log; aqui é só exibição.
   [[ $output == *[![:space:]]* ]] && printf '%s\n' "$output" | _strip_ansi | log_out
+
+  # Desde a 7.18 o `upgrade` só age quando reconhece o instalador (cargo,
+  # brew, …). Num binário de release solto em ~/.local/bin ele responde
+  # "Installer ownership could not be established" e sai com rc 0 sem trocar
+  # nada: o step ficava verde e o TokenSave parado na versão antiga. Nesse
+  # caso o caminho oficial é `upgrade --standalone`, que confere o binário
+  # atual contra a release do GitHub antes de substituí-lo (um build local
+  # não confere e é recusado sem mudança).
+  if (( rc == 0 )) && [[ $output == *--standalone* ]]; then
+    log "  Binário de release avulso; atualizando com 'tokensave upgrade --standalone'."
+    output="$(_retry 2 "$tokensave_bin" upgrade --standalone </dev/null 2>&1)"
+    rc=$?
+    [[ $output == *[![:space:]]* ]] && printf '%s\n' "$output" | _strip_ansi | log_out
+  fi
 
   if (( rc == RC_WARN )); then
     if [[ -n "$installed" && "$installed" == "$latest" ]]; then
@@ -65,5 +81,14 @@ update_tokensave() {
   hash -r 2>/dev/null || true
   after="$("$tokensave_bin" --version 2>/dev/null | head -1 || true)"
   log "  TokenSave após upgrade: ${after:-versão não detectada}."
+
+  # rc 0 não prova que trocou: confere contra a release que a API publicou.
+  local after_ver
+  after_ver="$(_tokensave_version "$after" 2>/dev/null || true)"
+  if [[ -n "$after_ver" && -n "$latest" ]] && version_is_outdated "$after_ver" "$latest"; then
+    log "  TokenSave segue em ${after_ver}; a release ${latest} não foi instalada (veja a saída do updater acima)."
+    STEP_REASON="tokensave ${after_ver} < ${latest}: updater não substituiu o binário"
+    return "$RC_WARN"
+  fi
   return 0
 }
