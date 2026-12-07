@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.7.2] - 2026-12-07
 ### Corrigido
 
 - **`Atualizar imagens Docker` ignora container one-off do `docker compose
