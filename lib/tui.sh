@@ -49,58 +49,116 @@ TUI_SKIP_CSV_BASE=""      # CSV bruto de FULL_UPGRADE_SKIP no arquivo (cache)
 
 # ── Catálogo de parâmetros editáveis ──────────────────────────────────────────
 # Formato: chave|tipo|meta|descrição (meta = opções de enum separadas por ",").
+# A descrição começa com a seção entre colchetes: o filtro (/) casa com ela, e
+# `/backup` ou `/doctor` mostra só aquela parte. FULL_UPGRADE_SKIP fica de fora
+# de propósito: é a tela Steps que o edita.
 tui_param_catalog() {
   cat <<'EOF'
-ARTCRAFT_DIR|path||Diretório da suíte Artcraft instalada por releases locais
-ENABLE_CUSTOM_TOOLS|bool||Habilita steps customizados de ~/.config/full-upgrade/steps.d
-LANG_OVERRIDE|enum|auto,pt,en|Idioma das mensagens (auto = detecta de $LANG)
-SNAPSHOT_TOOL|enum|auto,snapper,timeshift,none|Ferramenta de snapshot pré-upgrade
-SNAPSHOT_MIN_FREE_GIB|int||Espaço mínimo livre em / para criar snapshot (GiB)
-SNAPSHOT_KEEP|int||Snapshots antigos do full-upgrade a manter
-MIRROR_TOOL|enum|auto,reflector,rate-mirrors,none|Ferramenta de refresh de mirrors
-MIRROR_MAX_AGE_DAYS|int||Pula refresh se a mirrorlist tem menos de N dias (0 = sempre)
-AUR_HELPER|enum|,paru,yay,pikaur|Helper AUR (vazio = auto-detecta; paru > yay > pikaur)
-PRIV_CMD|enum|,sudo,doas,sudo-rs,run0|Elevador de privilégio (vazio = auto; sudo > doas)
-MIN_FREE_GIB|int||Espaço mínimo livre em / antes de mutações (GiB)
-MIN_BOOT_FREE_MIB|int||Espaço mínimo livre em /boot (MiB; ESP é pequeno)
-BTRFS_SCRUB_MAX_DAYS|int||Alerta se o último scrub btrfs for mais antigo (dias)
-COREDUMP_KEEP_DAYS|int||Retenção de dumps em /var/lib/systemd/coredump (dias)
-CODEX_TMP_KEEP_DAYS|int||Retenção de temp dirs git-* em ~/.codex/.tmp (dias)
-BACKUP_CONFIGS|bool||Arquiva configs críticas de /etc antes do update
-BACKUP_KEEP|int||Quantos tarballs privados manter (mínimo 1 quando ativo)
-TIMESHIFT_CLOUD_BACKUP|bool||Réplica do snapshot Timeshift para nuvem (Restic+rclone)
-TIMESHIFT_CLOUD_KEEP|int||Versões remotas mais recentes a manter
-TIMESHIFT_CLOUD_COOLDOWN_DAYS|int||Dias mínimos entre envios à nuvem (0 = todo run)
-NETWORK_GATE|bool||Portão de conectividade antes dos steps de rede
-NETWORK_GATE_WAIT_S|int||Espera máxima pela volta da rede no portão (s)
-AUTO_FIX_RUST_CVES|bool||Oferece remediar CVEs de toolchain Rust sob --yes/confirmação
-AUTO_BTRFS_SCRUB|bool||Oferece iniciar btrfs scrub vencido sob --yes/confirmação
-AUTO_FIX_FINAL_PENDING|bool||Aplica pacman -Syu em pendências finais sob --yes/confirmação
-AUTO_FIX_PIP_DEPS|bool||Instala deps pip --user ausentes sob --yes/confirmação
-AUTO_MERGE_PACNEW|bool||Mescla sozinho .pacnew com merge 100% seguro
-AUTO_RECREATE_STALE_CONTAINERS|bool||Recria via Compose containers com imagem antiga
-GITHUB_TOKEN_FILE|path||Token GitHub dedicado (modo 600) contra o limite anônimo de 60 req/h
-GITHUB_UPDATER_TOKEN_FROM_GH|bool||Entrega o token do gh (escopos amplos) aos updaters nativos
-AI_PLUGIN_BLOCKLIST|string||Plugins do Codex/Claude Code a desinstalar sempre (espaço ou vírgula)
-SECURE_BOOT_STRICT|bool||--audit classifica Secure Boot off como severidade média
-REPORT_ON_FINISH|bool||Grava relatório Markdown do run ao final
-NOTIFY_ON_FINISH|bool||Notificação desktop com o resumo ao fim do run
-TRAY_CHECK_INTERVAL_M|int||Intervalo de checagem do systray (minutos; mín. 1)
-TRAY_NOTIFICATIONS|bool||Systray emite notificações em transições de estado
-TRAY_BADGE|bool||AppIndicator mostra contador de updates/todo/falhas
-TRAY_ICON_COLOR|string||Cor dos ícones do AppIndicator (auto = texto do tema GTK; ou #rrggbb)
-MCP_AUTO_UPDATE|bool||Step MCP refresca o cache uv dos servers uvx
-MCP_HUB_RENDER|bool||Re-renderiza o hub MCP do claude-env em todos os harnesses
-HEADROOM_MEMORY_SYNC|bool||Roda o agent-memory-sync (memória Headroom por repositório) após o hub MCP
-OLLAMA_SELF_UPDATE|bool||Reexecuta o instalador oficial do Ollama
-CLIPROXYAPI_KEEP_VERSIONS|int||Versões do CLIProxyAPI mantidas para rollback (mín. 1)
-CLIPROXYAPI_RESTART_SERVICE|bool||Reinicia o serviço do CLIProxyAPI após o update (rollback se não subir)
-ZSH_STANDALONE_PLUGIN_DIRS|string||Clones git de plugins Zsh fora do OMZ (vazio = autodetecta)
-OLLAMA_MODELS_UPDATE|bool||Renova os modelos baixados do Ollama (ollama pull)
-PROTON_GE_KEEP|int||GE-Proton mantidos após instalar um novo (0 = nunca remove)
-APPIMAGE_DIRS|string||Diretórios com AppImages (vazio = autodetecta)
-NERD_FONTS_DIR|path||Raiz das famílias Nerd Fonts gerenciadas
-FULL_UPGRADE_UPDATE_CHANNEL|enum|release,main|Canal de auto-atualização (release = última tag)
+ENABLE_CUSTOM_TOOLS|bool||[Geral] Habilita steps customizados de ~/.config/full-upgrade/steps.d
+LANG_OVERRIDE|enum|auto,pt,en|[Geral] Idioma das mensagens (auto = detecta de $LANG)
+FULL_UPGRADE_DISABLED_INTEGRATIONS|list||[Geral] Integrações desligadas por ID estável (ex.: openclaw,coderabbit)
+AUR_HELPER|enum|,paru,yay,pikaur|[Geral] Helper AUR (vazio = auto-detecta; paru > yay > pikaur)
+PRIV_CMD|enum|,sudo,doas,sudo-rs,run0|[Geral] Elevador de privilégio (vazio = auto; sudo > doas)
+REPORT_ON_FINISH|bool||[Geral] Grava relatório Markdown do run ao final
+NOTIFY_ON_FINISH|bool||[Geral] Notificação desktop com o resumo ao fim do run
+MIN_FREE_GIB|int||[Preflight] Espaço mínimo livre em / antes de mutações (GiB)
+MIN_BOOT_FREE_MIB|int||[Preflight] Espaço mínimo livre em /boot (MiB; ESP é pequeno)
+SNAPSHOT_TOOL|enum|auto,snapper,timeshift,none|[Snapshot] Ferramenta de snapshot pré-upgrade
+SNAPSHOT_MIN_FREE_GIB|int||[Snapshot] Espaço mínimo livre em / para criar snapshot (GiB; 0 desliga)
+SNAPSHOT_KEEP|int||[Snapshot] Snapshots antigos do full-upgrade a manter
+BACKUP_CONFIGS|bool||[Backup] Arquiva configs críticas de /etc antes do update
+BACKUP_KEEP|int||[Backup] Quantos tarballs privados manter (mínimo 1 quando ativo)
+BACKUP_PATHS|list||[Backup] Caminhos de /etc arquivados (separados por espaço)
+TIMESHIFT_CLOUD_BACKUP|bool||[Backup nuvem] Réplica do snapshot Timeshift para nuvem (Restic+rclone)
+TIMESHIFT_CLOUD_REPOSITORY|string||[Backup nuvem] Repositório Restic (ex.: rclone:onedrive:full-upgrade/timeshift)
+TIMESHIFT_CLOUD_PASSWORD_FILE|path||[Backup nuvem] Senha do Restic (perdê-la torna o backup irrecuperável)
+TIMESHIFT_CLOUD_RCLONE_CONFIG|path||[Backup nuvem] Config do rclone com o remote
+TIMESHIFT_CLOUD_EXCLUDE_FILE|path||[Backup nuvem] Padrões Restic para omitir caches e artefatos
+TIMESHIFT_CLOUD_KEEP|int||[Backup nuvem] Versões remotas mais recentes a manter
+TIMESHIFT_CLOUD_COOLDOWN_DAYS|int||[Backup nuvem] Dias mínimos entre envios (0 = todo run)
+TIMESHIFT_CLOUD_PROGRESS_INTERVAL|int||[Backup nuvem] Segundos entre linhas de progresso do envio
+HOMELAB_BACKUP|bool||[Backup homelab] Réplica do snapshot Timeshift num servidor da LAN (Restic via SFTP)
+HOMELAB_BACKUP_REPOSITORY|string||[Backup homelab] Repositório Restic (ex.: sftp:homelab-lan:/srv/nas/backups/pc-timeshift)
+HOMELAB_BACKUP_PASSWORD_FILE|path||[Backup homelab] Senha do Restic (perdê-la torna o backup irrecuperável)
+HOMELAB_BACKUP_EXCLUDE_FILE|path||[Backup homelab] Padrões Restic para omitir caches e artefatos
+HOMELAB_BACKUP_KEEP|int||[Backup homelab] Versões mantidas no servidor
+HOMELAB_BACKUP_COOLDOWN_DAYS|int||[Backup homelab] Dias mínimos entre envios (0 = todo run)
+MIRROR_TOOL|enum|auto,reflector,rate-mirrors,none|[Pacotes] Ferramenta de refresh de mirrors
+MIRROR_MAX_AGE_DAYS|int||[Pacotes] Pula refresh se a mirrorlist tem menos de N dias (0 = sempre)
+FULL_UPGRADE_AUR_IGNORE|list||[Pacotes] Pacotes AUR fora do upgrade (espaço ou vírgula)
+ORPHAN_CLEANUP_MAX_ROUNDS|int||[Pacotes] Rodadas máximas na remoção de órfãos recursivos
+COREDUMP_KEEP_DAYS|int||[Limpeza] Retenção de dumps em /var/lib/systemd/coredump (dias)
+CODEX_TMP_KEEP_DAYS|int||[Limpeza] Retenção de temp dirs git-* em ~/.codex/.tmp (dias)
+FULL_UPGRADE_PIP_USER_IGNORE|list||[Linguagens] Pacotes pip --user fora do update (espaço ou vírgula)
+FULL_UPGRADE_UV_TOOL_HOLD_IGNORE|list||[Linguagens] Ferramentas uv fixadas de propósito (espaço ou vírgula)
+RUST_CVE_REBUILD_TTL_D|int||[Linguagens] Dias antes de repetir um rebuild Rust que não corrigiu a CVE
+DOCKER_INFO_TIMEOUT_S|int||[Linguagens] Timeout para detectar daemon Docker inacessível (s)
+DOCKER_PULL_JOBS|int||[Linguagens] Pulls Docker simultâneos (1 = em série)
+AI_PLUGIN_BLOCKLIST|list||[IA] Plugins do Codex/Claude Code a desinstalar sempre (espaço ou vírgula)
+CLAUDE_PLUGIN_PREFILTER|bool||[IA] Só atualiza plugins Claude cuja versão/sha mudou no marketplace
+AGENT_SKILLS_TIMEOUT_S|int||[IA] Orçamento de cada tentativa do npx skills update (s)
+AI_CLI_VERSION_TIMEOUT_S|int||[IA] Teto por CLI no inventário Doctor: AI CLIs (s)
+MCP_AUTO_UPDATE|bool||[IA] Step MCP refresca o cache uv dos servers uvx
+MCP_HUB_RENDER|bool||[IA] Re-renderiza o hub MCP do claude-env em todos os harnesses
+HEADROOM_MEMORY_SYNC|bool||[IA] Roda o agent-memory-sync (memória Headroom por repositório) após o hub MCP
+CLAUDE_ENV_DIR|path||[IA] Repositório claude-env (hub MCP e renderer)
+AGENT_MEMORY_SYNC_BIN|path||[IA] Caminho do agent-memory-sync (vazio = ~/.local/bin ou claude-env)
+CLAUDE_NATIVE_VERSIONS_DIR|path||[IA] Versões nativas do Claude Code (vazio = padrão)
+OLLAMA_SELF_UPDATE|bool||[IA] Reexecuta o instalador oficial do Ollama
+OLLAMA_MODELS_UPDATE|bool||[IA] Renova os modelos baixados do Ollama (ollama pull)
+GITHUB_TOKEN_FILE|path||[GitHub] Token dedicado (modo 600) contra o limite anônimo de 60 req/h
+GITHUB_UPDATER_TOKEN_FROM_GH|bool||[GitHub] Entrega o token do gh (escopos amplos) aos updaters nativos
+IDE_EXT_CLIS|list||[IDE] CLIs VSCode-family para extensões (vazio = autodetecta)
+CLIPROXYAPI_KEEP_VERSIONS|int||[Apps] Versões do CLIProxyAPI mantidas para rollback (mín. 1)
+CLIPROXYAPI_RESTART_SERVICE|bool||[Apps] Reinicia o serviço do CLIProxyAPI após o update (rollback se não subir)
+CLIPROXYAPI_SERVICE|string||[Apps] Unit systemd --user do CLIProxyAPI
+ARTCRAFT_DIR|path||[Apps] Diretório da suíte Artcraft instalada por releases locais
+PROTON_GE_KEEP|int||[Apps] GE-Proton mantidos após instalar um novo (0 = nunca remove)
+PROTON_GE_DIR|path||[Apps] compatibilitytools.d do Steam (vazio = detecta)
+APPIMAGE_DIRS|list||[Apps] Diretórios com AppImages (vazio = autodetecta)
+NERD_FONTS_DIR|path||[Apps] Raiz das famílias Nerd Fonts gerenciadas
+EXPLOITDB_DIR|path||[Apps] Clone git do Exploit-DB (vazio = /opt/exploitdb, ~/exploitdb)
+ZSH_STANDALONE_PLUGIN_DIRS|list||[Shell] Clones git de plugins Zsh fora do OMZ (vazio = autodetecta)
+FULL_UPGRADE_DMS_PLUGINS_IGNORE|list||[Shell] Plugins DMS fixados, fora do update (vírgula)
+DMS_PLUGINS_DIR|path||[Shell] Diretório de plugins do DankMaterialShell (vazio = detecta)
+BTRFS_SCRUB_MAX_DAYS|int||[Doctor] Alerta se o último scrub btrfs for mais antigo (dias)
+BTRFS_DEVICE_STATS_ACK_SHA256|string||[Doctor] Fingerprint do histórico de erros Btrfs reconhecido
+BOOT_TIME_WARN_S|int||[Doctor] Alerta se o boot exceder N segundos
+BOOT_LOADER_WARN_S|int||[Doctor] Alerta se o menu do bootloader exceder N segundos
+FWUPD_HSI_MIN|int||[Doctor] Avisa se o nível HSI do fwupd ficar abaixo (0 desliga)
+FWUPD_RUNTIME_ACCEPT|list||[Doctor] Falhas de runtime do HSI aceitas por ID (ex.: Uefi.SecureBoot Kernel.Swap)
+ARCH_AUDIT_UNFIXED_POLICY|enum|warn,new|[Doctor] CVE sem correção: warn = sempre avisa; new = só as novas
+STALE_SERVICES_IGNORE|list||[Doctor] Units (globs) fora da auditoria de libs antigas
+COREDUMP_IGNORE_EXE|list||[Doctor] Executáveis (globs) com crashes esperados
+SECURE_BOOT_STRICT|bool||[Doctor] --audit classifica Secure Boot off como severidade média
+AUTO_FIX_RUST_CVES|bool||[Auto-remediação] Remedia CVEs de toolchain Rust sob --yes/confirmação
+AUTO_BTRFS_SCRUB|bool||[Auto-remediação] Inicia btrfs scrub vencido sob --yes/confirmação
+AUTO_FIX_FINAL_PENDING|bool||[Auto-remediação] Aplica pacman -Syu em pendências finais
+AUTO_FIX_PIP_DEPS|bool||[Auto-remediação] Instala deps pip ausentes apontadas pelo pip check
+AUTO_FIX_CODEX_MCP|bool||[Auto-remediação] Remove tabela duplicada idêntica do ~/.codex/config.toml
+AUTO_MERGE_PACNEW|bool||[Auto-remediação] Mescla sozinho .pacnew com merge 100% seguro
+AUTO_RECREATE_STALE_CONTAINERS|bool||[Auto-remediação] Recria via Compose containers com imagem antiga
+NETWORK_GATE|bool||[Rede] Portão de conectividade antes dos steps de rede
+NETWORK_GATE_HOST|string||[Rede] Host usado na sonda de DNS
+NETWORK_GATE_PROBE_TIMEOUT_S|int||[Rede] Limite de cada sonda de conectividade (s)
+NETWORK_GATE_WAIT_S|int||[Rede] Espera máxima pela volta da rede no portão (s)
+TRAY_CHECK_INTERVAL_M|int||[Systray] Intervalo de checagem (minutos; mín. 1)
+TRAY_TERMINAL|string||[Systray] Terminal das ações do menu (vazio = autodetecta)
+TRAY_NOTIFICATIONS|bool||[Systray] Notificações em transições de estado
+TRAY_BADGE|bool||[Systray] Contador de updates/todo/falhas ao lado do ícone
+TRAY_ICON_COLOR|string||[Systray] Cor dos ícones (auto = texto do tema GTK; ou #rrggbb)
+FULL_UPGRADE_REPO|string||[Auto-atualização] Origem das releases (owner/repo no GitHub)
+FULL_UPGRADE_UPDATE_CHANNEL|enum|release,main|[Auto-atualização] Canal (release = última tag; main = bleeding edge)
+GCLOUD_BIN|path||[Binários] Override do gcloud (vazio = autodetecta)
+COPILOT_BIN|path||[Binários] Override do Copilot CLI (vazio = autodetecta)
+MIMO_BIN|path||[Binários] Override do mimo (vazio = autodetecta)
+CLIPROXYAPI_BIN|path||[Binários] Override do CLIProxyAPI (vazio = autodetecta)
+OPENCLAW_BIN|path||[Binários] Override do OpenClaw (vazio = autodetecta)
+RTK_BIN|path||[Binários] Override do RTK (vazio = autodetecta)
+ORCA_IDE_BIN|path||[Binários] Override do Orca IDE (vazio = autodetecta)
+ANTIGRAVITY_BIN|path||[Binários] Override do Antigravity CLI (vazio = autodetecta)
+ANTIGRAVITY_IDE_BIN|path||[Binários] Override do Antigravity IDE (vazio = autodetecta)
+BURPSUITE_JAVA_BIN|path||[Binários] Java do fallback de instalação do Burp
 EOF
 }
 
@@ -562,7 +620,9 @@ tui_line() {
 # com as colunas da direita a metros do nome). Cap em 100 colunas.
 tui_metrics() {
   TUI_W=$(( TUI_COLS - TUI_MARGIN * 2 ))
-  (( TUI_W > 100 )) && TUI_W=100
+  # Teto de 140: acima disso as colunas ficam esparsas; abaixo, a descrição
+  # (que começa com a seção entre colchetes) era cortada cedo demais.
+  (( TUI_W > 140 )) && TUI_W=140
   (( TUI_W < 36 )) && TUI_W=36
   # Conteúdo de uma linha de item: largura útil menos o marcador de seleção
   # (1 col à esquerda) e a barra de rolagem (1 col à direita).
@@ -967,11 +1027,17 @@ tui_prompt_value() {
   local kind="${TUI_KIND[$i]}" newval=""
   # Volta ao modo cooked para o read com echo/line-editing.
   [[ -n "$TUI_STTY_SAVED" ]] && stty "$TUI_STTY_SAVED" 2>/dev/null
-  printf '\033[%d;1H\033[K%sNovo valor para %s [%s] (vazio cancela): %s' \
+  # "-" esvazia a chave (volta ao padrão/autodetecção): sem isso, uma lista
+  # como FWUPD_RUNTIME_ACCEPT nunca podia ser apagada pelo TUI. Inteiro não
+  # tem "vazio" válido, então lá "-" é rejeitado como qualquer não-número.
+  printf '\033[%d;1H\033[K%sNovo valor para %s [%s] (vazio cancela, - limpa): %s' \
     "$TUI_ROWS" "$C_CYAN" "${TUI_NAME[$i]}" "${TUI_VALUE[$i]:-vazio}" "$C_RESET"
   if read -r -e -p "" newval; then
     if [[ "$kind" == "int" && -n "$newval" && ! "$newval" =~ ^[0-9]+$ ]]; then
       TUI_FLASH="${C_RED}valor inválido (inteiro esperado); mantido o anterior${C_RESET}"
+    elif [[ "$newval" == "-" ]]; then
+      TUI_VALUE[$i]=""
+      tui_collect_changes
     elif [[ -n "$newval" ]]; then
       TUI_VALUE[$i]="$newval"
       tui_collect_changes
@@ -1058,10 +1124,12 @@ tui_draw_help() {
   tui_help_section "Edição" \
     "Space  t     alterna step / bool" \
     "←/→          cicla opções de enum" \
-    "Enter        edita int / texto / caminho" \
+    "Enter        edita int / texto / caminho / lista" \
+    "             (vazio cancela; - limpa e volta ao padrão)" \
     "d            popup de detalhe do item"
   tui_help_section "Sessão" \
-    "/            filtro vivo (Backspace corrige, Esc sai)" \
+    "/            filtro vivo por chave, descrição ou seção" \
+    "             (ex.: /backup, /doctor, /ia; Esc sai)" \
     "s            salvar (revisão com diff e confirmação)" \
     "Esc          volta ao menu / sai do filtro" \
     "q            sair (confirma se houver pendências)"

@@ -21,6 +21,17 @@ LANG_OVERRIDE=auto
 # (which installs burpsuite) and loading your own ~/.config/full-upgrade/steps.d/.
 ENABLE_CUSTOM_TOOLS=0
 
+# ── Geral / General ─────────────────────────────────────────────────────────────
+# Steps a pular sempre (nomes exatos do --list-steps, separados por vírgula).
+# O --config-tui edita esta lista na tela Steps.
+FULL_UPGRADE_SKIP=""
+# Helper AUR e elevador de privilégio (vazio = autodetecta: paru > yay > pikaur;
+# sudo > doas > sudo-rs > run0).
+AUR_HELPER=""
+PRIV_CMD=""
+REPORT_ON_FINISH=0      # 1 = grava o relatório Markdown do run ao final
+NOTIFY_ON_FINISH=0      # 1 = notificação desktop com o resumo ao final
+
 # ── Snapshot pré-upgrade / Pre-upgrade snapshot ─────────────────────────────────
 # auto = usa snapper se existir, senão timeshift; none = desliga
 SNAPSHOT_TOOL=auto
@@ -74,6 +85,7 @@ BACKUP_KEEP=5           # quantos tarballs privados manter (mínimo 1; use BACKU
 NETWORK_GATE=1
 NETWORK_GATE_HOST=archlinux.org   # nome resolvido na sonda de DNS
 NETWORK_GATE_WAIT_S=20            # espera máxima pela volta da rede, em segundos
+NETWORK_GATE_PROBE_TIMEOUT_S=2    # limite de cada sonda de conectividade, em segundos
 
 # ── Mirror refresh ──────────────────────────────────────────────────────────────
 # auto = detecta rate-mirrors (preferido, mais rápido) / reflector | reflector | rate-mirrors | none
@@ -101,6 +113,7 @@ DOCKER_PULL_JOBS=4       # pulls Docker simultâneos no step de imagens (1 = em 
 AI_CLI_VERSION_TIMEOUT_S=5  # teto por CLI no inventário Doctor: AI CLIs
 ORPHAN_CLEANUP_MAX_ROUNDS=5  # rodadas máximas para remover órfãos recursivos
 COREDUMP_KEEP_DAYS=7  # dias de retenção de dumps em /var/lib/systemd/coredump (0/inválido = 7)
+CODEX_TMP_KEEP_DAYS=1  # dias de retenção de temp dirs git-* em ~/.codex/.tmp
 
 # ── Auto-remediações / Auto-remediation (opt-in; nunca sob doctor/dry-run) ─────
 # AUTO_FIX_RUST_CVES      1 = rustup self/update p/ CVEs de toolchain Rust
@@ -136,12 +149,30 @@ AUTO_BTRFS_SCRUB=0
 AUTO_FIX_FINAL_PENDING=0
 AUTO_FIX_PIP_DEPS=0
 AUTO_FIX_CODEX_MCP=1
+AUTO_MERGE_PACNEW=0              # 1 = mescla .pacnew cujo merge preserva 100% da config ativa (com backup)
+AUTO_RECREATE_STALE_CONTAINERS=0 # 1 = recria via Compose containers com imagem antiga (volumes preservados)
 MCP_HUB_RENDER=1
 HEADROOM_MEMORY_SYNC=1
 # 1 = o step de plugins do Claude Code só chama `claude plugin update` nos
 # plugins cuja versão/sha mudou no marketplace; 0 = chama em todos.
 CLAUDE_PLUGIN_PREFILTER=1
 #CLAUDE_ENV_DIR="$HOME/claude-env"
+#AGENT_MEMORY_SYNC_BIN="$HOME/.local/bin/agent-memory-sync"
+
+# ── IA, IDEs e GitHub / AI, IDEs and GitHub ─────────────────────────────────────
+MCP_AUTO_UPDATE=0        # 1 = refresca o cache uv dos servers MCP uvx (rebuild no próximo launch)
+OLLAMA_SELF_UPDATE=0     # 1 = reexecuta o instalador oficial do Ollama (curl|sh)
+AGENT_SKILLS_TIMEOUT_S=60  # orçamento de cada tentativa do `npx skills update`
+# Plugins/marketplaces que os steps do Codex e do Claude Code desinstalam sempre.
+AI_PLUGIN_BLOCKLIST=""
+#CLAUDE_NATIVE_VERSIONS_DIR="$HOME/.local/share/claude/versions"
+# CLIs VSCode-family para atualizar extensões (vazio = code cursor codium ...).
+IDE_EXT_CLIS=""
+# Token GitHub dedicado (modo 600): tira o limite anônimo de 60 req/h e é
+# entregue aos updaters nativos (bun, hermes).
+GITHUB_TOKEN_FILE="$HOME/.config/full-upgrade/github-token"
+# 1 = sem token dedicado, entrega o token do `gh` (escopos amplos) aos updaters.
+GITHUB_UPDATER_TOKEN_FROM_GH=0
 
 # ── CLIProxyAPI e plugins Zsh avulsos / CLIProxyAPI and standalone Zsh plugins ──
 CLIPROXYAPI_KEEP_VERSIONS=2      # versões mantidas em <home>/versions (em uso + rollback; mín. 1)

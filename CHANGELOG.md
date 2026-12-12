@@ -29,6 +29,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ### Alterado
 
+- **`--config-tui` edita todas as chaves do config.** O catálogo de
+  Parâmetros passou de 50 para 105 chaves, cada uma com a seção entre
+  colchetes (`[Backup homelab]`, `[Doctor]`…); o filtro `/` casa a seção. No
+  prompt de edição, `-` limpa a chave e volta ao padrão. Em terminais largos a
+  tela usa até 140 colunas.
+- `config.example` e a referência em `docs/configuration.md` cobrem todas as
+  chaves reconhecidas; `--config` deixou de sugerir correção para
+  `RTK_BIN`, `AI_CLI_VERSION_TIMEOUT_S`, `BURPSUITE_JAVA_BIN`,
+  `CLAUDE_NATIVE_VERSIONS_DIR` e `NETWORK_GATE_PROBE_TIMEOUT_S`.
+- README reescrito: problema, solução, resumo real de um run e tabela de
+  diferenciais.
 - O núcleo do backup em nuvem (montagem do top-level Btrfs, escolha do
   snapshot, envio e retenção) virou `timeshift_restic_send_latest`, usado pela
   nuvem e pelo homelab.

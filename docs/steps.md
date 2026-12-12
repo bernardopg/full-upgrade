@@ -64,6 +64,7 @@ dentro de `packages`.
 | --- | --- |
 | Preflight | Lock anti-concorrência, sudo, espaço em `/` e `/boot`, `archlinux-keyring`, backup de configs críticas de `/etc` (`tar.zst` com rotação). |
 | Snapshot e mirrors | `snapper`/`timeshift` em btrfs com checagem de espaço; `reflector`/`rate-mirrors` com backup validado da mirrorlist. |
+| Backup fora da máquina | Réplica criptografada (Restic) do snapshot Timeshift mais recente (`@` + `@home`) na nuvem via rclone (`TIMESHIFT_CLOUD_BACKUP`) e num servidor da rede local via SFTP (`HOMELAB_BACKUP`), com retenção e cooldown próprios. |
 | Sistema | `pacman`, AUR (`paru`/`yay`/`pikaur`), reparos de lock, GnuPG e conflitos locais, órfãos recursivos, `.pacnew/.pacsave`. |
 | Apps e containers | Flatpak, Snap e pull de imagens Docker em paralelo, com aviso de container rodando imagem antiga. |
 | Firmware e boot | `fwupdmgr` e `bootctl`. |
@@ -71,7 +72,7 @@ dentro de `packages`.
 | Python | pip `--user`, pipx, uv, Python gerenciado pelo uv e Poetry. Ferramenta uv presa por restrição do receipt vira `todo`. |
 | Rust | `rustup`, `cargo-install-update`, auditoria com `cargo-audit` e remediação opcional de CVEs (`AUTO_FIX_RUST_CVES`). |
 | Outras linguagens | Go (só reinstala o que mudou), .NET, Ruby gems, ghcup, Arduino CLI e ferramentas do mise (dentro do intervalo do config). |
-| Shell, editor e IDE | Oh My Zsh, plugins Zsh (customizados e clones git avulsos, como `~/.local/share/zsh-defer`), Neovim Lazy/Mason, `hyprpm`, extensões VSCode/Cursor/Codium e cache do tldr. |
+| Shell, editor e IDE | Oh My Zsh, plugins Zsh (customizados e clones git avulsos, como `~/.local/share/zsh-defer`), Neovim Lazy/Mason (download quebrado no registro vira `warn` com a versão instalada mantida), `hyprpm`, extensões VSCode/Cursor/Codium e cache do tldr. |
 | IA | Claude Code (CLI e plugins), Codex (plugins), Copilot, opencode, kilo, mimo, pi, Ollama, Hermes, TokenSave, droid, Kiro, grok, kimchi, muse, qodo, ori, pool, agent skills e servidores MCP uvx. |
 | Apps manuais | Programas fora de gerenciador com step dedicado: droid, Snyk CLI e GitKraken CLI (sha256 conferido), OWASP ZAP (core e add-ons), vite-plus, Herdr, cloudflared, CLIProxyAPI (sha256, troca atômica e rollback do serviço). `Doctor: apps manuais` aponta o que ainda não tem step. |
 | Componentes sem dono | O pacote instala, mas não mantém: extensões do `gh`, assinaturas do ClamAV (`freshclam`, só sem unit do freshclam ativa), ferramentas do mise, modelos do Ollama (opt-in `OLLAMA_MODELS_UPDATE`), bases `pacman -F`/pkgfile, templates do nuclei, Exploit-DB em clone git, bases e propriedades do rkhunter, plugins do krew, Helm, tmux, fish e dos gerenciadores Zsh, parsers do nvim-treesitter, Composer global e toolchains de juliaup/elan/coursier/SDKMAN!. |

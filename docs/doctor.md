@@ -13,7 +13,7 @@ ação vira `todo` com a remediação; achado não bloqueante vira `warn`.
 | systemd | Units falhadas no sistema e no usuário, e units em loop de restart (`Restart=on-failure` rearmando: em `auto-restart` agora, ou com `NRestarts>0` na última ativação, mesmo que já tenham passado) com pelo menos `SYSTEMD_RESTART_LOOP_MIN` (padrão 3) falhas no boot atual — essas nunca chegam a `failed`. Scopes transitórios (`*.scope`) já encerrados são informativos e limpos pelo reparo. |
 | Journal | Erros críticos do boot atual, agrupados e com ruído conhecido filtrado. |
 | Crashes recorrentes | Coredumps dos últimos 14 dias por programa; `todo` quando quebrou 3+ vezes **e** voltou a quebrar nas últimas 48 h. Binários de build do cargo (`target/debug`, `target/release`) viram nota informativa, sem `todo`. |
-| Firmware | Nível HSI de `fwupdmgr security`: contagem de atributos ✔ e lista dos ✘. |
+| Firmware | Nível HSI de `fwupdmgr security`: contagem de atributos ✔ e lista dos ✘. Falhas de runtime (HSI com `!`) que são escolha da máquina saem do aviso via `FWUPD_RUNTIME_ACCEPT`; uma falha nova volta a avisar. |
 | Flatpak | Inconsistências via `flatpak repair --user --dry-run` (repete a verificação completa só quando os refs mudam ou a cada 7 dias). |
 | Disco | Espaço e inodes nos mounts essenciais. |
 | Boot | systemd-boot, kernel/initrd e espaço no ESP. |
@@ -21,7 +21,7 @@ ação vira `todo` com a remediação; achado não bloqueante vira `warn`.
 | Serviços antigos | Serviços usando bibliotecas já atualizadas (`needrestart`/`checkservices`). |
 | pacman | Arquivos ausentes (`pacman -Qkq`), com falsos positivos conhecidos filtrados. |
 | `.pacnew`/`.pacsave` | Merges pendentes em `/etc`. |
-| CVEs oficiais | Vulnerabilidades via `arch-audit`: corrigível vira `warn`, sem correção vira `todo`. |
+| CVEs oficiais | Vulnerabilidades via `arch-audit`. CVE já corrigível nos repositórios vira `warn` com `pacman -Syu`. CVE sem versão corrigida no tracker vira `warn` em todo run, ou só na primeira aparição com `ARCH_AUDIT_UNFIXED_POLICY=new`. |
 | Hooks ALPM | Hooks com falha no journal do boot atual. |
 | SMART/NVMe | Saúde dos discos via `smartctl` e `nvme`. |
 | btrfs | Erros de device e idade do último scrub. |

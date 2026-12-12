@@ -14,13 +14,15 @@
 <a href="https://www.bestpractices.dev/projects/13424"><img src="https://img.shields.io/cii/level/13424?style=for-the-badge" alt="OpenSSF Best Practices"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="license"></a>
 
+<h3>Um comando. O Arch Linux inteiro em dia, auditado e com backup.</h3>
+
 <p>
-  <b>Um comando para manter um Arch Linux inteiro em dia.</b><br>
-  Sistema, AUR, containers, toolchains, CLIs de IA, firmware e plugins —
-  com auditoria de saúde, logs rastreáveis e um resumo do que precisa da sua atenção.
+  Sistema, AUR, containers, linguagens, CLIs de IA, firmware e plugins são
+  atualizados num fluxo só. No fim, um resumo diz o que mudou e o que precisa
+  de você.
 </p>
 
-<a href="docs/installation.md"><b>Instalação</b></a> ·
+<a href="#instalação"><b>Instalar</b></a> ·
 <a href="docs/usage.md"><b>Uso</b></a> ·
 <a href="docs/configuration.md"><b>Configuração</b></a> ·
 <a href="docs/README.md"><b>Documentação</b></a> ·
@@ -30,34 +32,51 @@
 
 ---
 
-## Por quê
+## O problema
 
-Uma estação Arch moderna tem muitas camadas que se atualizam cada uma do seu
-jeito: pacman, AUR, Flatpak, Docker, npm, pip, cargo, Go, CLIs de IA, plugins do
-editor e do shell, firmware. O `full-upgrade` reúne tudo num fluxo único,
-declarado e seguro: cada passo é um step com timeout, dependências e motivo
-registrado, e o run termina com um resumo que separa o que atualizou do que
-falhou, do que é só aviso e do que exige ação sua.
+Uma estação Arch atualiza em dezenas de lugares, cada um com o seu comando:
+pacman, AUR, Flatpak, Docker, npm, pip, uv, cargo, Go, plugins do Neovim e do
+Zsh, CLIs de IA, firmware. Esquecer um deixa ferramenta velha. Rodar todos à
+mão custa tempo, e uma falha no meio passa despercebida.
 
-## Destaques
+## A solução
 
-- **Cobertura ampla, por presença:** mais de 175 steps em 19 categorias.
-  Ferramenta ausente vira `skip` com o motivo; nada quebra o fluxo.
-- **Também o que nenhum gerenciador atualiza:** binários baixados à mão
-  (CLIProxyAPI, Proton-GE, Nerd Fonts, AppImages), extensões e plugins (gh,
-  krew, Helm, tmux, fish, zinit, treesitter), bases de segurança (ClamAV,
-  nuclei, Exploit-DB, rkhunter) e toolchains (mise, juliaup, elan, SDKMAN!).
-- **Seguro por construção:** lock anti-concorrência, snapshot pré-upgrade,
-  backup de `/etc`, timeouts por step, `--dry-run` e um `--mode doctor`
-  garantidamente read-only.
-- **Resiliente:** rede instável vira aviso em vez de falha, e condição
-  permanente vira pendência com remediação, nunca `fail` eterno.
-- **Doctor:** 29 auditorias read-only (reboot pendente, units falhadas, journal,
-  crashes recorrentes, SMART, btrfs, CVEs, firmware, MCP…).
-- **Rastreável:** log humano e JSONL por run, relatório Markdown, histórico com
-  tendência e saída JSON para automação.
-- **Integrado ao desktop:** applet de bandeja com estado, lista de atualizações e
-  ações, e um TUI de configuração em Bash puro.
+```bash
+full-upgrade
+```
+
+O full-upgrade roda **mais de 180 steps** na ordem certa. Cada step tem
+timeout, dependências declaradas e motivo registrado. Ferramenta ausente vira
+`skip`, rede instável vira aviso, e o run fecha com um resumo:
+
+```text
+Resumo
+  Sistema / Pacotes (5m 07s)
+    ✔  Atualizar pacotes do sistema e AUR            (4m 41s)
+    ✔  Atualizar imagens Docker                      (14s)
+  Linguagens (3m 28s)
+    ⚠  Auditar binários cargo (CVEs)                 (15s)
+       ↳ 4 binário(s) com achados de segurança (1 toolchain, 3 cargo)
+  IDEs e Apps (1m 42s)
+    →  Checar plugins do KiCad (PCM)                 (2s)
+       ↳ 1 plugin(s) do KiCad com versão nova no PCM
+  …
+  Total: 146 ok, 2 warn, 1 todo, 0 fail, 32 skip em 19m 46s
+```
+
+`✔` ok · `⚠` aviso, sem ação obrigatória · `→` precisa de você, com a remediação · `✘` falha real
+
+## Por que usar
+
+| | |
+| --- | --- |
+| **Cobre tudo** | 19 categorias: sistema, AUR, Flatpak, Docker, JS, Python, Rust, Go, IA, IDEs, shell, firmware, segurança. Também o que nenhum gerenciador atualiza: Proton-GE, AppImages, Nerd Fonts, binários baixados à mão. |
+| **Seguro** | Lock contra execução dupla, snapshot antes do upgrade, backup de `/etc`, timeout por step, `--dry-run` e `--mode doctor` sem mutação garantida. |
+| **Backup fora da máquina** | Réplica criptografada (Restic) do snapshot Timeshift na nuvem e num servidor da sua rede local, com retenção. |
+| **Diagnóstico** | 30 auditorias read-only: reboot pendente, units falhadas, journal, crashes, SMART, Btrfs, CVEs, firmware, MCP. |
+| **Resiliente** | Rede caída não vira falha. Problema permanente vira pendência com o comando de correção, nunca `fail` em todo run. |
+| **Rastreável** | Log humano e JSONL por run, relatório Markdown, histórico com tendência e `--json` para automação. |
+| **No desktop** | Ícone de bandeja com estado e ações, e um TUI de configuração em Bash puro que edita todas as chaves. |
 
 ## Instalação
 
@@ -65,38 +84,40 @@ falhou, do que é só aviso e do que exige ação sua.
 paru -S full-upgrade        # AUR (recomendado)
 ```
 
-Ou, em qualquer distro com Bash 4.3+:
+Ou em qualquer distro com Bash 4.3+:
 
 ```bash
 git clone https://github.com/bernardopg/full-upgrade && cd full-upgrade && ./install.sh
 ```
 
-Detalhes, standalone e verificação de integridade em
-[Instalação e atualização](docs/installation.md).
+Standalone e verificação de integridade em [Instalação](docs/installation.md).
 
-## Uso
+## Uso rápido
 
 ```bash
-full-upgrade                 # fluxo completo
-full-upgrade --dry-run       # ver o plano sem mudar nada
-full-upgrade --mode doctor   # só auditorias (read-only)
-full-upgrade --only ai       # só uma categoria, tag ou step
-full-upgrade --resume        # repetir só o que não fechou ok no último run
-full-upgrade --config-tui    # configurar pelo TUI
-full-upgrade --tray --enable # applet de bandeja no login
+full-upgrade                    # fluxo completo
+full-upgrade --dry-run          # ver o plano sem mudar nada
+full-upgrade --mode doctor      # só auditorias, sem mutação
+full-upgrade --only ai          # só uma categoria, tag ou step
+full-upgrade --resume           # repetir só o que não fechou ok
+full-upgrade --config-tui       # configurar pelo TUI
+full-upgrade --tray --enable    # ícone de bandeja no login
 ```
 
-```text
-Resumo
-  Sistema / Pacotes (27s)
-    ✔  Atualizar pacotes do sistema e AUR        (8s)
-    ✔  Atualizar imagens Docker                  (12s)
-  …
-  Total: 134 ok, 0 warn, 0 todo, 0 fail, 18 skip em 8m 42s
-  Pacotes alterados (4 atualizado(s), 0 instalado(s), 0 removido(s))
+Comandos, modos, filtros e exit codes em [Uso](docs/usage.md).
+
+## Configuração
+
+Funciona sem configuração. Para ajustar, use o TUI:
+
+```bash
+full-upgrade --config-tui
 ```
 
-Todos os comandos, modos, filtros e status em [Uso](docs/usage.md).
+Ele liga e desliga steps e edita todas as chaves do config, agrupadas por
+seção (`/backup`, `/doctor`, `/ia` filtram). Cada gravação passa por uma
+revisão com diff e guarda backup do arquivo anterior. A referência completa
+está em [Configuração](docs/configuration.md).
 
 ## Documentação
 
@@ -113,7 +134,7 @@ Todos os comandos, modos, filtros e status em [Uso](docs/usage.md).
 
 ## Apoie o projeto
 
-Se o `full-upgrade` te poupa tempo, considere apoiar o desenvolvimento:
+Se o full-upgrade te poupa tempo, considere apoiar o desenvolvimento:
 
 <a href="https://github.com/sponsors/bernardopg"><img src="https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
 <a href="https://ko-fi.com/bernardopg"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi"></a>

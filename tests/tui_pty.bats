@@ -21,10 +21,24 @@ _tui() { timeout 240 python3 -I "$PTY" "$CFG" "$@"; }
 }
 
 @test "tui pty: parâmetro com valor inválido e válido, revisão e gravação" {
-  run _tui 2 j j j j '\r' 'abc\r' '\r' '5\r' '\r' '/tmp/artcraft\r' s j k '\r' q
+  run _tui 2 / 'SNAPSHOT_MIN_FREE' '\r' '\r' 'abc\r' '\r' '5\r' s j k '\r' q
   [ "$status" -eq 0 ]
   [[ "$output" == *"inteiro esperado"* ]]
   grep -q '^SNAPSHOT_MIN_FREE_GIB=5' "$CFG"
+}
+
+@test "tui pty: lista limpa com - grava a chave vazia" {
+  # O harness não roda load_config: o valor inicial vem do ambiente.
+  FWUPD_RUNTIME_ACCEPT="Uefi.SecureBoot" run _tui 2 / 'FWUPD_RUNTIME' '\r' '\r' '-\r' s '\r' '\x1b' q
+  [ "$status" -eq 0 ]
+  grep -qx 'FWUPD_RUNTIME_ACCEPT=""' "$CFG"
+}
+
+@test "tui pty: filtro por seção e edição de texto do backup no homelab" {
+  run _tui 2 / '[Backup homelab]' '\r' j '\r' 'sftp:nas:/srv/b\r' s '\r' '\x1b' q
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"(6 itens)"* ]]
+  grep -qx 'HOMELAB_BACKUP_REPOSITORY="sftp:nas:/srv/b"' "$CFG"
 }
 
 @test "tui pty: menu por número, ajuda, salvar sem pendência e Ctrl-D" {
@@ -48,7 +62,7 @@ _tui() { timeout 240 python3 -I "$PTY" "$CFG" "$@"; }
 }
 
 @test "tui pty: enum por Enter e por setas; Enter no item Salvar do menu" {
-  run _tui 2 j j '\r' '\x1b[C' '\x1b[D' '\x1b' '\x1b[B' '\x1b[B' '\x1b[B' '\r' '\r' q
+  run _tui 2 j '\r' '\x1b[C' '\x1b[D' '\x1b' '\x1b[B' '\x1b[B' '\x1b[B' '\r' '\r' q
   [ "$status" -eq 0 ]
   [ -s "$CFG" ]
 }

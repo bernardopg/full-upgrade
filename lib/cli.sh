@@ -183,13 +183,16 @@ EOF
   full-upgrade --config-tui    abre o TUI interativo (precisa de TTY)
 
 Telas: menu inicial → Steps | Parâmetros | Ajuda | Salvar | Sair.
+Parâmetros cobre todas as chaves do config, agrupadas por seção.
 A barra de título mostra o contador de mudanças pendentes.
 
 Teclas:
   ↑/↓ ou k/j     navegar            PgUp/PgDn, Home/End  rolar
   Space ou t     alterna step/bool  ←/→                  cicla enum
-  Enter          edita int/string   d                    popup de detalhe
+  Enter          edita valor        d                    popup de detalhe
+                 (no prompt: vazio cancela, "-" limpa e volta ao padrão)
   /              filtro vivo        Backspace            corrige filtro
+                 (casa chave, descrição ou seção: /backup, /doctor, /ia)
   Esc            volta (menu) / sai do filtro
   s              salvar (em qualquer tela) — revisão com diff e confirmação
                  (↑/↓ pagina a revisão quando houver muitas mudanças)

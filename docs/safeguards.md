@@ -56,7 +56,6 @@ repositório Restic criptografado via rclone.
   abrir permissões. Snapshot sem `@` ou `@home` acessível é recusado.
 - Por unidade systemd do usuário, preserve o PATH com `--setenv="PATH=$PATH"`.
 
-
 ## Backup no homelab
 
 `HOMELAB_BACKUP=1` replica o mesmo snapshot Timeshift (`@` + `@home`) num

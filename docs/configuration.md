@@ -12,7 +12,14 @@ full-upgrade --config-tui
 ```
 
 - TUI em Bash puro, sem dependências: liga e desliga steps do catálogo e edita
-  parâmetros (bool, enum, número, caminho) com filtro e popup de detalhe.
+  **todas** as chaves da referência abaixo (bool, enum, número, texto, caminho,
+  lista) com filtro e popup de detalhe. A exceção é `FULL_UPGRADE_SKIP`, que
+  a tela Steps edita.
+- Cada parâmetro mostra a seção entre colchetes (`[Backup homelab]`,
+  `[Doctor]`…); o filtro `/` casa chave, descrição e seção, então `/backup`
+  lista só os parâmetros de backup.
+- No prompt de edição, Enter vazio cancela e `-` limpa a chave (volta ao
+  padrão ou à autodetecção).
 - As alterações de **Steps** e **Parâmetros** valem juntas durante a sessão,
   mesmo ao trocar de tela.
 - Todo salvamento passa por uma revisão com diff, paginada para terminais
@@ -99,7 +106,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `FULL_UPGRADE_PIP_USER_IGNORE` | vazio | Pacotes `pip --user` fora do update. `poetry-core` entra sozinho quando o Poetry o fixa. |
 | `FULL_UPGRADE_UV_TOOL_HOLD_IGNORE` | vazio | Ferramentas uv fixadas de propósito: o step não acusa que estão atrás do PyPI. |
 | `RUST_CVE_REBUILD_TTL_D` | `7` | Dias antes de repetir um rebuild cargo que não corrigiu a CVE. Uma advisory nova para o binário força o rebuild antes disso. |
-| `GCLOUD_BIN`, `COPILOT_BIN`, `MIMO_BIN`, `CLIPROXYAPI_BIN`, `OPENCLAW_BIN`, `RTK_BIN`, `ORCA_IDE_BIN` | auto | Overrides de binário. |
+| `GCLOUD_BIN`, `COPILOT_BIN`, `MIMO_BIN`, `CLIPROXYAPI_BIN`, `OPENCLAW_BIN`, `RTK_BIN`, `ORCA_IDE_BIN`, `ANTIGRAVITY_BIN`, `ANTIGRAVITY_IDE_BIN` | auto | Overrides de binário para ferramentas fora do `PATH` da execução. |
 | `BURPSUITE_JAVA_BIN` | auto | Java do fallback de instalação do Burp. |
 
 ### IA, IDE e plugins
@@ -139,6 +146,8 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `BTRFS_SCRUB_MAX_DAYS` | `30` | Alerta se o último scrub de `/` for mais antigo. |
 | `BTRFS_DEVICE_STATS_ACK_SHA256` | vazio | Reconhece o estado exato de UUID e contadores por device; qualquer mudança volta a alertar. |
 | `BOOT_TIME_WARN_S` | `60` | Alerta se o boot exceder N segundos. |
+| `BOOT_LOADER_WARN_S` | `10` | Alerta se o segmento do bootloader (menu GRUB/systemd-boot) exceder N segundos. |
+| `SECURE_BOOT_STRICT` | `0` | `1` faz o `--audit` classificar Secure Boot desligado como severidade média; `0` deixa informativo. |
 | `FWUPD_HSI_MIN` | `2` | Avisa se o nível HSI ficar abaixo. `1` ou `0` silencia máquina já avaliada. |
 | `FWUPD_RUNTIME_ACCEPT` | vazio | Falhas de runtime do HSI (sufixo `!`) aceitas nesta máquina, pelo ID do fwupd (`fwupdmgr security --json`): `Uefi.SecureBoot`, `Kernel.Lockdown`, `Kernel.Swap`… O aviso só some se todas as falhas atuais estiverem na lista; uma falha nova volta a avisar. Requer `jq`. |
 | `ARCH_AUDIT_UNFIXED_POLICY` | `warn` | `warn` avisa sempre que há CVE sem versão corrigida no tracker. `new` avisa só na primeira vez que um par pacote+CVEs aparece (estado em `~/.cache/system-upgrade/arch-audit-unfixed-seen.txt`). CVE já corrigível nos repos avisa nos dois modos. |
@@ -154,6 +163,8 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `AUTO_MERGE_PACNEW` | `0` | `1` mescla os `.pacnew` cujo merge preserva exatamente a config ativa (com backup). `sudoers`, `passwd`, `shadow`, `group`, `gshadow`, `fstab` e `crypttab` nunca entram. |
 | `AUTO_FIX_PIP_DEPS` | `0` | `1` instala dependências **ausentes** apontadas pelo `pip check`: com `pip install --user` para pacotes pip `--user`; para pacotes do pacman, só a dependência que o PKGBUILD não declarou e que existe no repositório (`pacman -S python-<dep>`, explícito para a limpeza de órfãos não removê-lo; requer sudo sem prompt). |
 | `AUTO_RECREATE_STALE_CONTAINERS` | `0` | `1` recria serviços Compose que seguem com imagem antiga (volumes preservados). |
+| `AUTO_FIX_FINAL_PENDING` | `0` | `1` aplica `pacman -Syu` (e tenta de novo o AUR) quando a verificação final acha pendências acionáveis. |
+| `AUTO_FIX_CODEX_MCP` | `1` | `1` remove do `~/.codex/config.toml` uma tabela MCP duplicada idêntica, com backup e rollback; `0` só reporta. |
 
 ### Rede
 
