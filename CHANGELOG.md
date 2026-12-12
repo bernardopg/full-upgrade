@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.8.0] - 2026-12-12
 ### Adicionado
 
 - **`Backup Timeshift no homelab`.** Replica o snapshot Timeshift mais recente
