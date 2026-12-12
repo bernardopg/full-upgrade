@@ -48,6 +48,34 @@ fwupd_hsi_only_mtd_measurement_gap() {
 }
 
 
+# Falhas de runtime (flag "runtime-issue", as que geram o sufixo ! do HSI) que
+# não estão na lista aceita. $1=JSON de `fwupdmgr security --json`, $2=IDs
+# aceitos separados por vírgula/espaço. Aceita o AppstreamId completo
+# (org.fwupd.hsi.Uefi.SecureBoot) ou o sufixo (Uefi.SecureBoot). Usa o ID e não
+# o nome exibido porque o nome é traduzido pelo locale. Imprime um ID por linha;
+# rc 1 se o JSON não for legível (na dúvida, quem chama avisa). Puro/testável.
+fwupd_runtime_issues_unaccepted() {
+  local json="$1" accept="$2" ids
+  # JSON vazio passa pelo jq com rc 0 e nenhuma linha: seria "tudo aceito".
+  jq -e '.SecurityAttributes | type == "array"' <<<"$json" >/dev/null 2>&1 || return 1
+  ids="$(jq -r '.SecurityAttributes[]
+      | select(((.Flags // []) | index("success")) | not)
+      | select(((.Flags // []) | index("runtime-issue")))
+      | .AppstreamId' <<<"$json" 2>/dev/null)" || return 1
+  local id a ok
+  local -a acc=()
+  read -ra acc <<<"${accept//,/ }"
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    ok=0
+    for a in "${acc[@]}"; do
+      [[ "$id" == "$a" || "$id" == "org.fwupd.hsi.${a}" ]] && { ok=1; break; }
+    done
+    (( ok )) || printf '%s\n' "$id"
+  done < <(awk '!seen[$0]++' <<<"$ids")
+}
+
+
 doctor_fwupd_security() {
   if ! has fwupdmgr; then
     log "  fwupdmgr não instalado."
@@ -80,10 +108,25 @@ doctor_fwupd_security() {
 
   # O sufixo ! indica falhas de runtime, independentemente do piso HSI.
   # Não confundir Secure Boot/lockdown desativados com hardware sem suporte.
+  # FWUPD_RUNTIME_ACCEPT lista as falhas de runtime que são escolha da máquina
+  # (ex.: Secure Boot desligado). Só some o aviso se TODAS as falhas atuais
+  # estiverem na lista; uma falha nova (ex.: kernel contaminado) volta a avisar.
   if grep -qiE 'HSI:[0-9]+!' <<<"$output"; then
-    STEP_REASON="fwupd: segurança de runtime requer revisão (HSI com !)"
-    log "  Revise Secure Boot, lockdown e swap; veja a tabela completa no log."
-    return "$RC_WARN"
+    local unaccepted="" json
+    if [[ -n "${FWUPD_RUNTIME_ACCEPT:-}" ]] && has jq; then
+      json="$(fwupdmgr security --json 2>/dev/null)"
+      unaccepted="$(fwupd_runtime_issues_unaccepted "$json" "$FWUPD_RUNTIME_ACCEPT")" || unaccepted="?"
+    else
+      unaccepted="?"
+    fi
+    if [[ -n "$unaccepted" ]]; then
+      STEP_REASON="fwupd: segurança de runtime requer revisão (HSI com !)"
+      [[ "$unaccepted" != "?" ]] &&
+        log "  Falhas de runtime fora de FWUPD_RUNTIME_ACCEPT: $(paste -sd' ' - <<<"$unaccepted")"
+      log "  Revise Secure Boot, lockdown e swap; veja a tabela completa no log."
+      return "$RC_WARN"
+    fi
+    log "  fwupd security: falhas de runtime aceitas em FWUPD_RUNTIME_ACCEPT; nenhuma nova."
   fi
   local hsi_level
   hsi_level="$(printf '%s\n' "$output" | grep -oiE 'HSI:[0-9]+' | head -n1 | grep -oE '[0-9]+' || true)"

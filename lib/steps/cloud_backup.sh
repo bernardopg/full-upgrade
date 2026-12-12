@@ -292,8 +292,10 @@ timeshift_cloud_consume_progress() {
 
 # Roda `restic backup --json` com stderr fundido ao stdout e alimenta o
 # consumidor de progresso. Retorna o rc do restic, não o do pipeline.
+# $1 (opcional, via TS_RESTIC_RUNNER): função que roda o restic com repo/credenciais
+# do destino; padrão é o repositório em nuvem.
 _timeshift_cloud_restic_progress() {
-  _timeshift_cloud_restic "$@" 2>&1 | timeshift_cloud_consume_progress
+  "${TS_RESTIC_RUNNER:-_timeshift_cloud_restic}" "$@" 2>&1 | timeshift_cloud_consume_progress
   return "${PIPESTATUS[0]}"
 }
 
@@ -301,7 +303,7 @@ _timeshift_cloud_restic_progress() {
 # um run concorrente e vivo continua protegido. Falha aqui nunca derruba o
 # step: se o lock era legítimo, o próprio restic reclama logo depois.
 timeshift_cloud_clear_stale_locks() {
-  run_logged _timeshift_cloud_restic unlock || true
+  run_logged "${TS_RESTIC_RUNNER:-_timeshift_cloud_restic}" unlock || true
   return 0
 }
 
@@ -352,7 +354,46 @@ backup_timeshift_cloud() {
     return "$RC_TODO"
   fi
 
-  local source mount_dir="/run/full-upgrade-timeshift-cloud" mounted=0
+  TS_RESTIC_RUNNER=_timeshift_cloud_restic \
+    TS_RESTIC_DEST="no OneDrive" \
+    TS_RESTIC_MARK=timeshift_cloud_mark_done \
+    TS_RESTIC_EXCLUDE_FILE="${TIMESHIFT_CLOUD_EXCLUDE_FILE:-}" \
+    TS_RESTIC_KEEP="$(timeshift_cloud_keep_count)" \
+    TS_RESTIC_AFTER_SEND=_timeshift_cloud_fix_ownership \
+    timeshift_restic_send_latest "/run/full-upgrade-timeshift-cloud"
+}
+
+# Pós-envio da nuvem: o rclone/restic sob sudo deixa arquivos do usuário com
+# dono root. Roda depois de desmontar e antes da retenção.
+_timeshift_cloud_fix_ownership() {
+  local rclone_config="${TIMESHIFT_CLOUD_RCLONE_CONFIG:-}"
+  # O rclone roda como root via sudo e reescreve o rclone.conf ao renovar o
+  # token do remote (dono vira root). Devolve a posse ao usuário para não
+  # quebrar os próximos runs do rclone fora do full-upgrade.
+  sudo -n chown "$(id -u):$(id -g)" "$rclone_config" 2>/dev/null || true
+
+  # Mesma armadilha, outro caminho: o restic sob sudo popula ~/.cache/restic com
+  # subdiretórios root-owned, e depois um `restic snapshots` do usuário morre em
+  # "permission denied" ao gravar o cache — o repositório parece quebrado quando
+  # só a posse do cache está errada.
+  local restic_cache="${XDG_CACHE_HOME:-${HOME}/.cache}/restic"
+  [[ -d "$restic_cache" ]] && sudo -n chown -R "$(id -u):$(id -g)" "$restic_cache" 2>/dev/null || true
+
+  return 0
+}
+
+# Núcleo compartilhado entre destinos (nuvem, homelab): monta o top-level Btrfs
+# em $1, escolhe o snapshot Timeshift mais recente, envia @ + @home com
+# `restic backup` e aplica retenção. O destino vem por variáveis TS_RESTIC_*:
+#   TS_RESTIC_RUNNER       função que roda `restic` com repo/credenciais (obrigatória)
+#   TS_RESTIC_DEST         rótulo do destino nas mensagens ("no OneDrive")
+#   TS_RESTIC_MARK         função chamada após envio ok (carimbo do cooldown)
+#   TS_RESTIC_EXCLUDE_FILE arquivo de exclusões do restic
+#   TS_RESTIC_KEEP         versões mantidas pelo forget
+#   TS_RESTIC_AFTER_SEND   função chamada após desmontar (consertos de posse)
+timeshift_restic_send_latest() {
+  local source mount_dir="$1" mounted=0
+  local runner="${TS_RESTIC_RUNNER:?}"
   source="$(findmnt -no SOURCE / 2>/dev/null || true)"
   source="${source%%\[*}"
   if [[ -z "$source" || ! -b "$source" ]]; then
@@ -404,17 +445,18 @@ backup_timeshift_cloud() {
     timeshift_cloud_clear_stale_locks
     local -a backup_args=()
     backup_args+=(backup --json --tag full-upgrade-timeshift --tag "$snapshot")
-    if [[ -n "${TIMESHIFT_CLOUD_EXCLUDE_FILE:-}" && -r "$TIMESHIFT_CLOUD_EXCLUDE_FILE" ]]; then
-      backup_args+=(--exclude-file "$TIMESHIFT_CLOUD_EXCLUDE_FILE")
-      log "  Exclusões de caches/artefatos: ${TIMESHIFT_CLOUD_EXCLUDE_FILE}"
+    if [[ -n "${TS_RESTIC_EXCLUDE_FILE:-}" && -r "$TS_RESTIC_EXCLUDE_FILE" ]]; then
+      backup_args+=(--exclude-file "$TS_RESTIC_EXCLUDE_FILE")
+      log "  Exclusões de caches/artefatos: ${TS_RESTIC_EXCLUDE_FILE}"
     fi
     backup_args+=("${snapshot_dir}/@" "${snapshot_dir}/@home")
     if _timeshift_cloud_restic_progress "${backup_args[@]}"; then
-      log "  Snapshot ${snapshot} armazenado no OneDrive via Restic."
+      log "  Snapshot ${snapshot} armazenado ${TS_RESTIC_DEST:-no repositório} via Restic."
       # O cooldown conta do upload, não da retenção: o snapshot já está fora
       # da máquina mesmo que o forget/prune abaixo falhe.
-      timeshift_cloud_mark_done ||
-        log "  Aviso: não foi possível gravar $(timeshift_cloud_stamp_file); o próximo run enviará de novo."
+      if [[ -n "${TS_RESTIC_MARK:-}" ]] && ! "$TS_RESTIC_MARK"; then
+        log "  Aviso: não foi possível gravar o carimbo do envio; o próximo run enviará de novo."
+      fi
     else
       STEP_REASON="falha no upload Restic do snapshot ${snapshot}"
       rc="$RC_WARN"
@@ -429,20 +471,10 @@ backup_timeshift_cloud() {
   fi
   sudo -n rmdir "$mount_dir" 2>/dev/null || true
 
-  # O rclone roda como root via sudo e reescreve o rclone.conf ao renovar o
-  # token do remote (dono vira root). Devolve a posse ao usuário para não
-  # quebrar os próximos runs do rclone fora do full-upgrade.
-  sudo -n chown "$(id -u):$(id -g)" "$rclone_config" 2>/dev/null || true
-
-  # Mesma armadilha, outro caminho: o restic sob sudo popula ~/.cache/restic com
-  # subdiretórios root-owned, e depois um `restic snapshots` do usuário morre em
-  # "permission denied" ao gravar o cache — o repositório parece quebrado quando
-  # só a posse do cache está errada.
-  local restic_cache="${XDG_CACHE_HOME:-${HOME}/.cache}/restic"
-  [[ -d "$restic_cache" ]] && sudo -n chown -R "$(id -u):$(id -g)" "$restic_cache" 2>/dev/null || true
+  [[ -n "${TS_RESTIC_AFTER_SEND:-}" ]] && "$TS_RESTIC_AFTER_SEND"
 
   if (( rc == 0 )); then
-    keep="$(timeshift_cloud_keep_count)"
+    keep="${TS_RESTIC_KEEP:-3}"
     log "  Aplicando retenção remota: manter as ${keep} versões mais recentes."
     # `forget --prune` exige lock EXCLUSIVO, ao contrário do backup, que se
     # contenta com um compartilhado. Por isso um lock stale de um run
@@ -454,11 +486,131 @@ backup_timeshift_cloud() {
     # cada run. Sem isso cada backup vira um grupo de um elemento, "keep-last 3"
     # nunca descarta nada e o repositório remoto cresce para sempre — a
     # retenção parecia configurada e nunca tinha apagado uma única versão.
-    if ! run_logged _timeshift_cloud_restic forget --tag full-upgrade-timeshift --group-by '' --keep-last "$keep" --prune; then
+    if ! run_logged "$runner" forget --tag full-upgrade-timeshift --group-by '' --keep-last "$keep" --prune; then
       STEP_REASON="backup enviado, mas retenção remota falhou"
       rc="$RC_WARN"
     fi
   fi
 
   return "$rc"
+}
+
+# ── Backup Timeshift no homelab ───────────────────────────────────────────────
+# Mesma réplica do snapshot Timeshift (@ + @home), para um repositório Restic
+# num servidor da rede local via SFTP. Na LAN o envio incremental leva minutos,
+# então o cooldown padrão é de 1 dia em vez dos 7 da nuvem.
+#
+# O restic roda como root (lê snapshots root-only), mas o ssh tem que rodar como
+# o usuário: chave, ~/.ssh/config (aliases como `homelab-lan`) e known_hosts são
+# dele. Sob sudo, `~` no IdentityFile viraria /root. Por isso o sftp.command
+# volta ao usuário com runuser.
+
+homelab_backup_stamp_file() {
+  printf '%s\n' "${HOMELAB_BACKUP_STAMP:-${XDG_STATE_HOME:-${HOME}/.local/state}/full-upgrade/homelab-backup-last-ok}"
+}
+
+homelab_backup_keep_count() {
+  local keep="${HOMELAB_BACKUP_KEEP:-7}"
+  [[ "$keep" =~ ^[0-9]+$ ]] && (( keep > 0 )) || keep=7
+  printf '%s' "$keep"
+}
+
+# Reaproveita o cooldown da nuvem com o carimbo e a janela do homelab.
+homelab_backup_cooldown_active() {
+  TIMESHIFT_CLOUD_STAMP="$(homelab_backup_stamp_file)" \
+    TIMESHIFT_CLOUD_COOLDOWN_DAYS="${HOMELAB_BACKUP_COOLDOWN_DAYS:-1}" \
+    timeshift_cloud_cooldown_active "$@"
+}
+
+homelab_backup_mark_done() {
+  TIMESHIFT_CLOUD_STAMP="$(homelab_backup_stamp_file)" timeshift_cloud_mark_done "$@"
+}
+
+# Host SSH de um repositório `sftp:HOST:/caminho` (HOST pode ser alias do
+# ~/.ssh/config ou user@host). Vazio para outros formatos. Puro/testável.
+homelab_backup_sftp_host() {
+  local repo="$1" rest
+  [[ "$repo" == sftp:* && "$repo" != sftp://* ]] || return 1
+  rest="${repo#sftp:}"
+  [[ "$rest" == *:* ]] || return 1
+  printf '%s' "${rest%%:*}"
+}
+
+_homelab_backup_restic() {
+  local -a envs=() opts=()
+  envs+=(HOME="$HOME")
+  envs+=(RESTIC_PASSWORD_FILE="$HOMELAB_BACKUP_PASSWORD_FILE")
+  local host
+  if host="$(homelab_backup_sftp_host "$HOMELAB_BACKUP_REPOSITORY")"; then
+    opts+=(-o "sftp.command=runuser -u $(id -un) -- ssh -o BatchMode=yes -o ServerAliveInterval=30 ${host} -s sftp")
+  fi
+  sudo -n env "${envs[@]}" restic --repo "$HOMELAB_BACKUP_REPOSITORY" "${opts[@]}" "$@"
+}
+
+_homelab_backup_fix_ownership() {
+  local restic_cache="${XDG_CACHE_HOME:-${HOME}/.cache}/restic"
+  [[ -d "$restic_cache" ]] && sudo -n chown -R "$(id -u):$(id -g)" "$restic_cache" 2>/dev/null || true
+  return 0
+}
+
+backup_timeshift_homelab() {
+  if [[ "${HOMELAB_BACKUP:-0}" != "1" ]]; then
+    log "  Backup no homelab desabilitado (HOMELAB_BACKUP=0)."
+    return 0
+  fi
+
+  local missing=""
+  has restic || missing="restic"
+  has timeshift || missing="${missing:+${missing}, }timeshift"
+  if [[ -n "$missing" ]]; then
+    STEP_REASON="dependências ausentes: ${missing}"
+    log "  Backup no homelab requer: ${missing}."
+    return "$RC_TODO"
+  fi
+  if [[ "$(findmnt -no FSTYPE / 2>/dev/null || true)" != "btrfs" ]]; then
+    STEP_REASON="raiz não usa Btrfs"
+    log "  Backup no homelab requer raiz Btrfs (snapshots Timeshift)."
+    return "$RC_TODO"
+  fi
+
+  local repository="${HOMELAB_BACKUP_REPOSITORY:-}" password_file="${HOMELAB_BACKUP_PASSWORD_FILE:-}"
+  if [[ -z "$repository" || -z "$password_file" ]]; then
+    STEP_REASON="configuração do homelab incompleta"
+    log "  Configure HOMELAB_BACKUP_REPOSITORY e HOMELAB_BACKUP_PASSWORD_FILE."
+    return "$RC_TODO"
+  fi
+  if [[ ! -s "$password_file" ]]; then
+    STEP_REASON="password file do Restic ausente"
+    log "  ${password_file} ausente ou vazio."
+    return "$RC_TODO"
+  fi
+
+  # Servidor desligado ou fora da rede é transitório: warn, não fail. Testa
+  # antes de montar o snapshot para não pagar o mount à toa.
+  local host
+  if host="$(homelab_backup_sftp_host "$repository")"; then
+    if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" true >/dev/null 2>&1; then
+      STEP_REASON="homelab inacessível (${host})"
+      log "  ${host} não respondeu via SSH; backup adiado para o próximo run."
+      return "$RC_WARN"
+    fi
+  fi
+
+  # Repositório ainda não inicializado é ação manual: `restic init` cria a
+  # chave que protege tudo, e o usuário precisa guardar a senha fora da máquina.
+  if ! _homelab_backup_restic cat config >/dev/null 2>&1; then
+    STEP_REASON="repositório Restic do homelab inacessível ou não inicializado"
+    log "  Não foi possível abrir ${repository}."
+    log "  Se ainda não existe: RESTIC_PASSWORD_FILE=${password_file} restic -r ${repository} init"
+    _homelab_backup_fix_ownership
+    return "$RC_TODO"
+  fi
+
+  TS_RESTIC_RUNNER=_homelab_backup_restic \
+    TS_RESTIC_DEST="no homelab (${host:-$repository})" \
+    TS_RESTIC_MARK=homelab_backup_mark_done \
+    TS_RESTIC_EXCLUDE_FILE="${HOMELAB_BACKUP_EXCLUDE_FILE:-}" \
+    TS_RESTIC_KEEP="$(homelab_backup_keep_count)" \
+    TS_RESTIC_AFTER_SEND=_homelab_backup_fix_ownership \
+    timeshift_restic_send_latest "/run/full-upgrade-timeshift-homelab"
 }

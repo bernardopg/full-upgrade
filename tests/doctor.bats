@@ -869,3 +869,42 @@ _cd_line() { printf 'Qui %s -03  123  1000 1000 SIGABRT present /opt/app/%s 3.6M
   run service_is_bus_activated $'Type=simple\nUnitFileState=static\nBusName=org.x.Y'
   [ "$status" -ne 0 ]
 }
+
+# ── FWUPD_RUNTIME_ACCEPT: falhas de runtime aceitas por ID estável ────────────
+
+_FWUPD_JSON='{"SecurityAttributes":[
+ {"AppstreamId":"org.fwupd.hsi.Uefi.SecureBoot","Flags":["runtime-issue"]},
+ {"AppstreamId":"org.fwupd.hsi.Kernel.Swap","Flags":["runtime-issue"]},
+ {"AppstreamId":"org.fwupd.hsi.Mtd.Locked","Flags":["missing-data"]},
+ {"AppstreamId":"org.fwupd.hsi.Tpm.Version20","Flags":["success"]}]}'
+
+@test "fwupd_runtime_issues_unaccepted: aceita ID completo ou sufixo, lista o resto" {
+  run fwupd_runtime_issues_unaccepted "$_FWUPD_JSON" "org.fwupd.hsi.Uefi.SecureBoot"
+  [ "$status" -eq 0 ]
+  [ "$output" = "org.fwupd.hsi.Kernel.Swap" ]
+  run fwupd_runtime_issues_unaccepted "$_FWUPD_JSON" "Uefi.SecureBoot,Kernel.Swap"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "fwupd_runtime_issues_unaccepted: JSON ilegível ou vazio é rc 1" {
+  run fwupd_runtime_issues_unaccepted "" "Uefi.SecureBoot"
+  [ "$status" -eq 1 ]
+  run fwupd_runtime_issues_unaccepted "não é json" "Uefi.SecureBoot"
+  [ "$status" -eq 1 ]
+}
+
+@test "fwupd: HSI com ! fica ok quando todas as falhas de runtime estão aceitas" {
+  has() { [[ "$1" == fwupdmgr || "$1" == jq ]]; }
+  fwupdmgr() {
+    if [[ "$*" == *--json* ]]; then printf '%s' "$_FWUPD_JSON"
+    else printf 'Host Security ID: HSI:2! (v2.1.10)\n'; fi
+  }
+  QUIET=0 FWUPD_HSI_MIN=2 FWUPD_RUNTIME_ACCEPT="Uefi.SecureBoot Kernel.Swap"
+  run doctor_fwupd_security
+  [ "$status" -eq 0 ]
+  FWUPD_RUNTIME_ACCEPT="Uefi.SecureBoot"
+  run doctor_fwupd_security
+  [ "$status" -eq "$RC_WARN" ]
+  [[ "$output" == *"org.fwupd.hsi.Kernel.Swap"* ]]
+}

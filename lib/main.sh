@@ -944,6 +944,19 @@ run_all_steps() {
         step_skip "Backup Timeshift em nuvem" "TIMESHIFT_CLOUD_BACKUP=0"
     fi
 
+    local homelab_cooldown=""
+    if [[ "${HOMELAB_BACKUP:-0}" == "1" ]]; then
+        if homelab_cooldown="$(homelab_backup_cooldown_active)"; then
+            step_skip "Backup Timeshift no homelab" "$homelab_cooldown"
+        elif (( SUDO_READY )); then
+            run_step "Backup Timeshift no homelab" backup_timeshift_homelab
+        else
+            step_skip "Backup Timeshift no homelab" "sudo indisponível"
+        fi
+    else
+        step_skip "Backup Timeshift no homelab" "HOMELAB_BACKUP=0"
+    fi
+
     # ── Verificação final ─────────────────────────────────────────────────────────
 
     # Auto-remediação opcional: só sob AUTO_FIX_FINAL_PENDING=1, nunca sob

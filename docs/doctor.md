@@ -34,7 +34,8 @@ ação vira `todo` com a remediação; achado não bloqueante vira `warn`.
 | Python e JavaScript | Dependências quebradas, venvs ausentes, interpretadores inválidos e conflitos npm/pnpm. |
 
 Os limites e opt-ins de cada check (`BTRFS_SCRUB_MAX_DAYS`,
-`BOOT_TIME_WARN_S`, `FWUPD_HSI_MIN`, `COREDUMP_IGNORE_EXE`,
+`BOOT_TIME_WARN_S`, `FWUPD_HSI_MIN`, `FWUPD_RUNTIME_ACCEPT`,
+`ARCH_AUDIT_UNFIXED_POLICY`, `COREDUMP_IGNORE_EXE`,
 `STALE_SERVICES_IGNORE`…) estão em [Configuração](configuration.md#doctor).
 
 ## Auditoria de segurança

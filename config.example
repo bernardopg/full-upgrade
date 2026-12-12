@@ -45,6 +45,20 @@ TIMESHIFT_CLOUD_PROGRESS_INTERVAL=60
 # Carimbo: ~/.local/state/full-upgrade/timeshift-cloud-last-ok (apague p/ forçar).
 TIMESHIFT_CLOUD_COOLDOWN_DAYS=7
 
+# ── Réplica Timeshift no homelab / Timeshift replica on a LAN server ─────────
+# Mesmo snapshot (@ + @home), para um repositório Restic num servidor da rede
+# local via SFTP. O host do repositório pode ser um alias do ~/.ssh/config; o
+# ssh roda como o seu usuário (chave e known_hosts seus), o restic como root.
+# Inicialize uma vez: RESTIC_PASSWORD_FILE=<arquivo> restic -r <repo> init
+HOMELAB_BACKUP=0
+HOMELAB_BACKUP_REPOSITORY=""   # ex.: "sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift"
+HOMELAB_BACKUP_PASSWORD_FILE="$HOME/.config/full-upgrade/restic-homelab-password"
+HOMELAB_BACKUP_EXCLUDE_FILE="$HOME/.config/full-upgrade/restic-timeshift-excludes"
+HOMELAB_BACKUP_KEEP=7          # versões mantidas no servidor
+# Na LAN o envio incremental leva minutos: 1 dia entre envios. 0 = todo run.
+# Carimbo: ~/.local/state/full-upgrade/homelab-backup-last-ok (apague p/ forçar).
+HOMELAB_BACKUP_COOLDOWN_DAYS=1
+
 # ── Backup de configs críticas / Critical config backup ─────────────────────────
 # Arquiva configs essenciais de /etc em tar.zst antes das mutações, com rotação.
 BACKUP_CONFIGS=1        # 1 = ativo | 0 = desliga
@@ -80,6 +94,8 @@ BTRFS_SCRUB_MAX_DAYS=30  # alerta se o último scrub btrfs em / for mais antigo
 BOOT_TIME_WARN_S=60      # alerta se o boot (systemd-analyze) exceder N segundos
 BOOT_LOADER_WARN_S=10    # alerta se o segmento loader (menu GRUB/sd-boot) exceder N segundos
 FWUPD_HSI_MIN=2          # alerta se o HSI do fwupd ficar abaixo disso; HSI vem do hardware/UEFI (0 desliga)
+FWUPD_RUNTIME_ACCEPT=""  # falhas de runtime (HSI com !) aceitas por ID fwupd, ex.: "Uefi.SecureBoot Kernel.Lockdown Kernel.Swap"
+ARCH_AUDIT_UNFIXED_POLICY=warn  # warn = sempre avisa CVE sem correção cadastrada; new = só as ainda não reportadas
 DOCKER_INFO_TIMEOUT_S=5  # timeout para detectar daemon Docker inacessível
 DOCKER_PULL_JOBS=4       # pulls Docker simultâneos no step de imagens (1 = em série)
 AI_CLI_VERSION_TIMEOUT_S=5  # teto por CLI no inventário Doctor: AI CLIs

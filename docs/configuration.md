@@ -72,6 +72,12 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `TIMESHIFT_CLOUD_EXCLUDE_FILE` | `~/.config/full-upgrade/restic-timeshift-excludes` | Padrões Restic para omitir caches e artefatos. |
 | `TIMESHIFT_CLOUD_PROGRESS_INTERVAL` | `60` | Segundos entre heartbeats do upload. |
 | `TIMESHIFT_CLOUD_COOLDOWN_DAYS` | `7` | Dias mínimos entre envios; dentro da janela o step vira `skip`. `0` envia em todo run. O carimbo do último envio fica em `~/.local/state/full-upgrade/timeshift-cloud-last-ok`. |
+| `HOMELAB_BACKUP` | `0` | `1` replica o mesmo snapshot (`@` + `@home`) num repositório Restic de um servidor da rede local, via SFTP. Ver [Salvaguardas](safeguards.md#backup-no-homelab). |
+| `HOMELAB_BACKUP_REPOSITORY` | vazio | Repositório Restic, ex.: `sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift`. O host pode ser alias do `~/.ssh/config`. |
+| `HOMELAB_BACKUP_PASSWORD_FILE` | `~/.config/full-upgrade/restic-homelab-password` | Senha do Restic. Perdê-la torna o backup irrecuperável. |
+| `HOMELAB_BACKUP_EXCLUDE_FILE` | o mesmo da nuvem | Padrões Restic para omitir caches e artefatos. |
+| `HOMELAB_BACKUP_KEEP` | `7` | Versões mantidas no servidor. |
+| `HOMELAB_BACKUP_COOLDOWN_DAYS` | `1` | Dias mínimos entre envios; `0` envia em todo run. Carimbo em `~/.local/state/full-upgrade/homelab-backup-last-ok`. |
 
 ### Pacotes e limpeza
 
@@ -134,6 +140,8 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `BTRFS_DEVICE_STATS_ACK_SHA256` | vazio | Reconhece o estado exato de UUID e contadores por device; qualquer mudança volta a alertar. |
 | `BOOT_TIME_WARN_S` | `60` | Alerta se o boot exceder N segundos. |
 | `FWUPD_HSI_MIN` | `2` | Avisa se o nível HSI ficar abaixo. `1` ou `0` silencia máquina já avaliada. |
+| `FWUPD_RUNTIME_ACCEPT` | vazio | Falhas de runtime do HSI (sufixo `!`) aceitas nesta máquina, pelo ID do fwupd (`fwupdmgr security --json`): `Uefi.SecureBoot`, `Kernel.Lockdown`, `Kernel.Swap`… O aviso só some se todas as falhas atuais estiverem na lista; uma falha nova volta a avisar. Requer `jq`. |
+| `ARCH_AUDIT_UNFIXED_POLICY` | `warn` | `warn` avisa sempre que há CVE sem versão corrigida no tracker. `new` avisa só na primeira vez que um par pacote+CVEs aparece (estado em `~/.cache/system-upgrade/arch-audit-unfixed-seen.txt`). CVE já corrigível nos repos avisa nos dois modos. |
 | `STALE_SERVICES_IGNORE` | vazio | Units (globs) fora da auditoria de libs antigas e do `--restart-services`. |
 | `COREDUMP_IGNORE_EXE` | vazio | Executáveis (globs) cujos crashes recorrentes são esperados. Também silencia a linha "dumped core" no Doctor de journal, que mostra o nome cortado em 15 caracteres. |
 

@@ -3,6 +3,35 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Adicionado
+
+- **`Backup Timeshift no homelab`.** Replica o snapshot Timeshift mais recente
+  (`@` + `@home`) num repositório Restic de um servidor da rede local, via
+  SFTP. O restic roda como root para ler os snapshots e o `ssh` volta ao
+  usuário (`runuser`), com a chave, o `~/.ssh/config` e o `known_hosts` dele.
+  Servidor fora do ar vira `warn`; repositório não inicializado vira `todo`
+  com o `restic init`. Chaves `HOMELAB_BACKUP*`; desligado por padrão.
+- **`FWUPD_RUNTIME_ACCEPT`.** Lista, por ID do fwupd, as falhas de runtime do
+  HSI (sufixo `!`) que são escolha da máquina, como Secure Boot desligado. O
+  aviso some só se todas as falhas atuais estiverem na lista.
+- **`ARCH_AUDIT_UNFIXED_POLICY=new`.** CVE sem versão corrigida no tracker
+  avisa só na primeira vez que o par pacote+CVEs aparece. CVE corrigível nos
+  repos continua avisando sempre.
+
+### Corrigido
+
+- **`Atualizar LSPs Neovim (Mason)` não falha mais por URL quebrada no
+  registro.** O registro do Mason apontou o jdtls 1.64.0 para um snapshot que
+  a Eclipse já apagou (404), e o step fechava em `fail` em todo run. Agora
+  cada pacote desatualizado é instalado pela API do Mason e a falha sai no log
+  com o nome do pacote. Falha só de download vira `warn`, com a versão
+  instalada mantida; falha de registro ou de instalação segue `fail`.
+
+### Alterado
+
+- O núcleo do backup em nuvem (montagem do top-level Btrfs, escolha do
+  snapshot, envio e retenção) virou `timeshift_restic_send_latest`, usado pela
+  nuvem e pelo homelab.
 
 ## [4.7.3] - 2026-12-07
 ### Corrigido

@@ -258,9 +258,48 @@ doctor_arch_audit_cves() {
     return "$RC_WARN"
   fi
 
+  # ARCH_AUDIT_UNFIXED_POLICY=new: CVE sem correção cadastrada só avisa na
+  # primeira vez que aparece (par pacote+CVEs gravado em arquivo persistente).
+  # Uma CVE nova para o mesmo pacote muda a chave e volta a avisar. Consulta
+  # formatada falha → cai no aviso padrão (na dúvida, avisa).
+  if [[ "${ARCH_AUDIT_UNFIXED_POLICY:-warn}" == new ]]; then
+    local cur seen_file seen="" new_entries
+    seen_file="$(arch_audit_seen_file)"
+    if cur="$(arch-audit -f '%n|%c' 2>/dev/null)" && [[ -n "$cur" ]]; then
+      [[ -r "$seen_file" ]] && seen="$(<"$seen_file")"
+      new_entries="$(arch_audit_new_entries "$cur" "$seen")"
+      if ! { printf '%s\n' "$cur" | sort -u > "${seen_file}.tmp" 2>/dev/null &&
+        mv -f "${seen_file}.tmp" "$seen_file" 2>/dev/null; }; then
+        rm -f "${seen_file}.tmp" 2>/dev/null
+      fi
+      if [[ -z "$new_entries" ]]; then
+        log "  ${total} pacote(s) com CVE sem versão corrigida no tracker, todos já reportados antes (ARCH_AUDIT_UNFIXED_POLICY=new). Lista: \`full-upgrade --audit\`."
+        return 0
+      fi
+      log "  ${C_YELLOW}CVE(s) novas sem versão corrigida no tracker:${C_RESET}"
+      printf '%s\n' "$new_entries" | sed 's/^/    /' | log_out
+      STEP_REASON="arch-audit: $(grep -c . <<<"$new_entries") entrada(s) nova(s) sem versão corrigida; ${total} no total"
+      return "$RC_WARN"
+    fi
+  fi
+
   log "  ${total} pacote(s) sinalizado(s) pelo arch-audit, sem versão corrigida cadastrada no tracker. Isso não prova ausência de correção upstream; valide a versão instalada e o advisory. Veja \`full-upgrade --audit\` para a lista."
   STEP_REASON="arch-audit: ${total} pacote(s) requerem validação; tracker sem versão corrigida cadastrada"
   return "$RC_WARN"
+}
+
+# Estado persistente da política ARCH_AUDIT_UNFIXED_POLICY=new: linhas
+# `pacote|CVE-1,CVE-2` já reportadas. Fora do RUN_ID de propósito (sobrevive à
+# rotação de logs, como o memo de rebuild Rust).
+arch_audit_seen_file() {
+  printf '%s/arch-audit-unfixed-seen.txt' "${LOG_DIR:-$HOME/.cache/system-upgrade}"
+}
+
+# Puro: linhas de $1 (atual) ausentes em $2 (já vistas). Uma por linha.
+arch_audit_new_entries() {
+  local cur="$1" seen="$2"
+  awk 'NR == FNR { if ($0 != "") s[$0] = 1; next } $0 != "" && !($0 in s)' \
+    <(printf '%s\n' "$seen") <(printf '%s\n' "$cur")
 }
 
 

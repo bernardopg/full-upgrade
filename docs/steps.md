@@ -35,7 +35,7 @@ ferramenta…).
 | Categoria | O que `--only <categoria>` executa |
 | --- | --- |
 | `core` | Preflight obrigatório: lock, sudo, espaço em disco, sistemas de arquivos forçados para read-only, keyring. Sempre roda. |
-| `backup` | Backup de configs de `/etc`, snapshot pré-upgrade e réplica do snapshot em nuvem. |
+| `backup` | Backup de configs de `/etc`, snapshot pré-upgrade e réplica do snapshot em nuvem e no homelab (Restic via SFTP). |
 | `packages` | pacman/AUR, mirrors, notícias do Arch, `.pacnew`, Flatpak, Snap, Docker e bases de arquivos (`pacman -F`, pkgfile). |
 | `repair` | Reparos idempotentes de estado quebrado (lock stale, GnuPG, shadowing, units obsoletas, portais XDG presos em `failed`). |
 | `security` | Wireshark, Burp Suite, Snyk, OWASP ZAP, gitleaks, trufflehog, assinaturas do ClamAV, templates do nuclei, Exploit-DB e rkhunter. |

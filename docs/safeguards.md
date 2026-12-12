@@ -56,6 +56,27 @@ repositório Restic criptografado via rclone.
   abrir permissões. Snapshot sem `@` ou `@home` acessível é recusado.
 - Por unidade systemd do usuário, preserve o PATH com `--setenv="PATH=$PATH"`.
 
+
+## Backup no homelab
+
+`HOMELAB_BACKUP=1` replica o mesmo snapshot Timeshift (`@` + `@home`) num
+repositório Restic de um servidor da rede local, via SFTP. Roda logo depois do
+backup em nuvem e usa o mesmo núcleo: montagem read-only do top-level Btrfs,
+exclusões, retenção (`HOMELAB_BACKUP_KEEP`, padrão 7) e cooldown
+(`HOMELAB_BACKUP_COOLDOWN_DAYS`, padrão 1 dia).
+
+- O restic roda como root para ler os snapshots; o `ssh` do SFTP roda como o
+  seu usuário (`runuser`), com a sua chave, `~/.ssh/config` e `known_hosts`.
+  A chave precisa funcionar sem agent (`ssh -o BatchMode=yes HOST true`).
+- Servidor desligado ou fora da rede vira `warn` e o envio fica para o
+  próximo run. Repositório inexistente vira `todo` com o comando `restic init`.
+- Inicialize o repositório uma vez e guarde a senha fora da máquina:
+
+  ```bash
+  RESTIC_PASSWORD_FILE=~/.config/full-upgrade/restic-homelab-password \
+    restic -r sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift init
+  ```
+
 ## Plugins clonados (Zsh, DMS, OBS)
 
 Os três steps usam os mesmos helpers de git, que desarmam armadilhas reais:

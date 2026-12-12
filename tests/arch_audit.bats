@@ -152,3 +152,60 @@ setup() {
   [ "${rc:-0}" -eq "$RC_WARN" ]
   [[ "$STEP_REASON" == *"inconclusiva"* ]]
 }
+
+# ── ARCH_AUDIT_UNFIXED_POLICY=new: só avisa CVE sem correção ainda não vista ──
+
+_stub_unfixed() {
+  # $1 = linhas "pkg|CVEs" da consulta formatada (-f).
+  _FMT="$1"
+  arch-audit() {
+    if [[ "$*" == *"-u"* ]]; then printf ''
+    elif [[ "$*" == *"-f"* ]]; then printf '%s\n' "$_FMT"
+    else
+      printf '%s\n' "$_FMT" | sed -E 's/\|.*/ is affected by x. Medium risk!/'
+    fi
+    return 0
+  }
+}
+
+@test "policy new: primeira vez avisa, repetição fica ok, CVE nova volta a avisar" {
+  LOG_DIR="$BATS_TEST_TMPDIR"
+  ARCH_AUDIT_UNFIXED_POLICY=new
+  _stub_unfixed $'libheif|CVE-1\nlinux|CVE-2'
+  run doctor_arch_audit_cves
+  [ "$status" -eq "$RC_WARN" ]
+  [[ "$output" == *"libheif|CVE-1"* ]]
+  run doctor_arch_audit_cves
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"já reportados"* ]]
+  _stub_unfixed $'libheif|CVE-1,CVE-9\nlinux|CVE-2'
+  run doctor_arch_audit_cves
+  [ "$status" -eq "$RC_WARN" ]
+  [[ "$output" == *"libheif|CVE-1,CVE-9"* ]]
+  [[ "$output" != *"linux|CVE-2"* ]]
+}
+
+@test "policy new: consulta formatada vazia cai no aviso padrão" {
+  LOG_DIR="$BATS_TEST_TMPDIR"
+  ARCH_AUDIT_UNFIXED_POLICY=new
+  arch-audit() {
+    if [[ "$*" == *"-u"* || "$*" == *"-f"* ]]; then printf ''
+    else printf 'linux is affected by x. Medium risk!\n'; fi
+  }
+  run doctor_arch_audit_cves
+  [ "$status" -eq "$RC_WARN" ]
+  [[ "$output" == *"valide"* ]]
+}
+
+@test "policy new: corrigível nos repos avisa mesmo já visto" {
+  LOG_DIR="$BATS_TEST_TMPDIR"
+  ARCH_AUDIT_UNFIXED_POLICY=new
+  printf 'linux|CVE-2\n' > "$BATS_TEST_TMPDIR/arch-audit-unfixed-seen.txt"
+  arch-audit() {
+    if [[ "$*" == *"-u"* ]]; then printf 'linux\n'
+    else printf 'linux is affected by x. Medium risk!\n'; fi
+  }
+  run doctor_arch_audit_cves
+  [ "$status" -eq "$RC_WARN" ]
+  [[ "$output" == *"pacman -Syu"* ]]
+}

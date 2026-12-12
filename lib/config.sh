@@ -31,12 +31,21 @@ export FU_CONFIG_DIR FU_CONFIG_FILE
 : "${TIMESHIFT_CLOUD_EXCLUDE_FILE:=${FU_CONFIG_DIR}/restic-timeshift-excludes}"
 : "${TIMESHIFT_CLOUD_PROGRESS_INTERVAL:=60}"  # segundos entre heartbeats do upload
 : "${TIMESHIFT_CLOUD_COOLDOWN_DAYS:=7}"  # dias mínimos entre envios (0 = todo run)
+# Réplica Timeshift num servidor da rede local (Restic via SFTP)
+: "${HOMELAB_BACKUP:=0}"
+: "${HOMELAB_BACKUP_REPOSITORY:=}"   # ex.: sftp:homelab-lan:/srv/nas/backups/<host>-timeshift
+: "${HOMELAB_BACKUP_PASSWORD_FILE:=${FU_CONFIG_DIR}/restic-homelab-password}"
+: "${HOMELAB_BACKUP_EXCLUDE_FILE:=${TIMESHIFT_CLOUD_EXCLUDE_FILE}}"
+: "${HOMELAB_BACKUP_KEEP:=7}"
+: "${HOMELAB_BACKUP_COOLDOWN_DAYS:=1}"  # dias mínimos entre envios (0 = todo run)
 # Doctor: limiares de saúde
 : "${BTRFS_DEVICE_STATS_ACK_SHA256:=}" # fingerprint opcional do histórico Btrfs reconhecido
 : "${BTRFS_SCRUB_MAX_DAYS:=30}"     # alerta se o último scrub btrfs em / for mais antigo que isso
 : "${BOOT_TIME_WARN_S:=60}"         # alerta se o boot (systemd-analyze) exceder N segundos
 : "${BOOT_LOADER_WARN_S:=10}"       # alerta se o segmento loader (menu GRUB/sd-boot) exceder N segundos
 : "${FWUPD_HSI_MIN:=2}"            # alerta se o nível HSI do fwupd ficar abaixo disso (0 desliga)
+: "${FWUPD_RUNTIME_ACCEPT:=}"      # falhas de runtime do HSI (IDs fwupd, ex.: Uefi.SecureBoot) aceitas nesta máquina
+: "${ARCH_AUDIT_UNFIXED_POLICY:=warn}" # warn = sempre avisa CVE sem correção; new = só as ainda não reportadas
 : "${DOCKER_INFO_TIMEOUT_S:=5}"     # timeout curto para detectar daemon Docker inacessível
 : "${DOCKER_PULL_JOBS:=4}"          # pulls Docker simultâneos no step de imagens (1 = em série)
 : "${CLAUDE_PLUGIN_PREFILTER:=1}"   # 1 = só chama `claude plugin update` nos plugins cuja versão/sha mudou no marketplace
@@ -147,6 +156,12 @@ TIMESHIFT_CLOUD_RCLONE_CONFIG
 TIMESHIFT_CLOUD_EXCLUDE_FILE
 TIMESHIFT_CLOUD_PROGRESS_INTERVAL
 TIMESHIFT_CLOUD_COOLDOWN_DAYS
+HOMELAB_BACKUP
+HOMELAB_BACKUP_REPOSITORY
+HOMELAB_BACKUP_PASSWORD_FILE
+HOMELAB_BACKUP_EXCLUDE_FILE
+HOMELAB_BACKUP_KEEP
+HOMELAB_BACKUP_COOLDOWN_DAYS
 MIRROR_TOOL
 MIRROR_MAX_AGE_DAYS
 AUR_HELPER
@@ -161,6 +176,8 @@ BTRFS_DEVICE_STATS_ACK_SHA256
 BOOT_TIME_WARN_S
 BOOT_LOADER_WARN_S
 FWUPD_HSI_MIN
+FWUPD_RUNTIME_ACCEPT
+ARCH_AUDIT_UNFIXED_POLICY
 NETWORK_GATE
 NETWORK_GATE_HOST
 NETWORK_GATE_WAIT_S
@@ -427,9 +444,10 @@ load_config() {
   export SNAPSHOT_MIN_FREE_GIB SNAPSHOT_KEEP TIMESHIFT_CLOUD_BACKUP TIMESHIFT_CLOUD_KEEP
   export TIMESHIFT_CLOUD_REPOSITORY TIMESHIFT_CLOUD_PASSWORD_FILE TIMESHIFT_CLOUD_RCLONE_CONFIG
   export TIMESHIFT_CLOUD_EXCLUDE_FILE TIMESHIFT_CLOUD_PROGRESS_INTERVAL TIMESHIFT_CLOUD_COOLDOWN_DAYS
+  export HOMELAB_BACKUP HOMELAB_BACKUP_REPOSITORY HOMELAB_BACKUP_PASSWORD_FILE HOMELAB_BACKUP_EXCLUDE_FILE HOMELAB_BACKUP_KEEP HOMELAB_BACKUP_COOLDOWN_DAYS
   export BACKUP_CONFIGS BACKUP_KEEP BACKUP_PATHS
   export BTRFS_DEVICE_STATS_ACK_SHA256
-  export BTRFS_SCRUB_MAX_DAYS BOOT_TIME_WARN_S FWUPD_HSI_MIN DOCKER_INFO_TIMEOUT_S ORPHAN_CLEANUP_MAX_ROUNDS COREDUMP_KEEP_DAYS CODEX_TMP_KEEP_DAYS
+  export BTRFS_SCRUB_MAX_DAYS BOOT_TIME_WARN_S FWUPD_HSI_MIN FWUPD_RUNTIME_ACCEPT ARCH_AUDIT_UNFIXED_POLICY DOCKER_INFO_TIMEOUT_S ORPHAN_CLEANUP_MAX_ROUNDS COREDUMP_KEEP_DAYS CODEX_TMP_KEEP_DAYS
   export AUTO_FIX_RUST_CVES RUST_CVE_REBUILD_TTL_D AUTO_BTRFS_SCRUB AUTO_FIX_FINAL_PENDING AUTO_FIX_PIP_DEPS AUTO_FIX_CODEX_MCP AUTO_MERGE_PACNEW AUTO_RECREATE_STALE_CONTAINERS SECURE_BOOT_STRICT REPORT_ON_FINISH IDE_EXT_CLIS NOTIFY_ON_FINISH OLLAMA_SELF_UPDATE MCP_AUTO_UPDATE MCP_HUB_RENDER HEADROOM_MEMORY_SYNC AGENT_MEMORY_SYNC_BIN CLAUDE_ENV_DIR
   export TRAY_CHECK_INTERVAL_M TRAY_TERMINAL TRAY_NOTIFICATIONS TRAY_BADGE TRAY_ICON_COLOR
   export AUR_HELPER PRIV_CMD
@@ -498,6 +516,14 @@ TIMESHIFT_CLOUD_EXCLUDE_FILE="$HOME/.config/full-upgrade/restic-timeshift-exclud
 TIMESHIFT_CLOUD_PROGRESS_INTERVAL=60
 TIMESHIFT_CLOUD_COOLDOWN_DAYS=7  # dias mínimos entre envios (0 = todo run)
 
+# ── Réplica Timeshift no homelab (Restic via SFTP na rede local) ──
+HOMELAB_BACKUP=0
+HOMELAB_BACKUP_REPOSITORY=""  # ex.: "sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift"
+HOMELAB_BACKUP_PASSWORD_FILE="$HOME/.config/full-upgrade/restic-homelab-password"
+HOMELAB_BACKUP_EXCLUDE_FILE="$HOME/.config/full-upgrade/restic-timeshift-excludes"
+HOMELAB_BACKUP_KEEP=7
+HOMELAB_BACKUP_COOLDOWN_DAYS=1  # dias mínimos entre envios (0 = todo run)
+
 # ── Backup de configs críticas de /etc ──
 BACKUP_CONFIGS=1
 BACKUP_KEEP=5  # mínimo 1; use BACKUP_CONFIGS=0 para desligar
@@ -535,6 +561,12 @@ BOOT_TIME_WARN_S=60
 # HSI baixo costuma vir do hardware/UEFI e não ter correção local; use 1 ou 0
 # para parar o aviso recorrente numa máquina já avaliada.
 FWUPD_HSI_MIN=2
+# Falhas de runtime do HSI (sufixo !) que são escolha desta máquina, por ID do
+# fwupd (`fwupdmgr security --json`), ex.: "Uefi.SecureBoot Kernel.Lockdown".
+# Só silencia se todas as falhas atuais estiverem aqui; uma nova volta a avisar.
+FWUPD_RUNTIME_ACCEPT=""
+# warn = avisa sempre CVE sem versão corrigida no tracker; new = só as novas.
+ARCH_AUDIT_UNFIXED_POLICY=warn
 DOCKER_INFO_TIMEOUT_S=5
 # Pulls Docker simultâneos no step de imagens (1 = em série)
 DOCKER_PULL_JOBS=4
@@ -782,6 +814,12 @@ show_config() {
   _cfg_kv "TIMESHIFT_CLOUD_EXCLUDE_FILE" "$TIMESHIFT_CLOUD_EXCLUDE_FILE"
   _cfg_kv "TIMESHIFT_CLOUD_PROGRESS_INTERVAL" "$TIMESHIFT_CLOUD_PROGRESS_INTERVAL"
   _cfg_kv "TIMESHIFT_CLOUD_COOLDOWN_DAYS" "$TIMESHIFT_CLOUD_COOLDOWN_DAYS"
+  _cfg_kv "HOMELAB_BACKUP" "$HOMELAB_BACKUP"
+  _cfg_kv "HOMELAB_BACKUP_REPOSITORY" "$HOMELAB_BACKUP_REPOSITORY"
+  _cfg_kv "HOMELAB_BACKUP_PASSWORD_FILE" "$HOMELAB_BACKUP_PASSWORD_FILE"
+  _cfg_kv "HOMELAB_BACKUP_EXCLUDE_FILE" "$HOMELAB_BACKUP_EXCLUDE_FILE"
+  _cfg_kv "HOMELAB_BACKUP_KEEP" "$HOMELAB_BACKUP_KEEP"
+  _cfg_kv "HOMELAB_BACKUP_COOLDOWN_DAYS" "$HOMELAB_BACKUP_COOLDOWN_DAYS"
   _cfg_kv "MIRROR_TOOL" "$MIRROR_TOOL"
   _cfg_kv "MIRROR_MAX_AGE_DAYS" "$MIRROR_MAX_AGE_DAYS"
   _cfg_kv "AUR_HELPER" "${AUR_HELPER:-(nenhum)}"
@@ -795,6 +833,8 @@ show_config() {
   _cfg_kv "BTRFS_DEVICE_STATS_ACK_SHA256" "$BTRFS_DEVICE_STATS_ACK_SHA256"
   _cfg_kv "BOOT_TIME_WARN_S" "$BOOT_TIME_WARN_S"
   _cfg_kv "FWUPD_HSI_MIN" "$FWUPD_HSI_MIN"
+  _cfg_kv "FWUPD_RUNTIME_ACCEPT" "$FWUPD_RUNTIME_ACCEPT"
+  _cfg_kv "ARCH_AUDIT_UNFIXED_POLICY" "$ARCH_AUDIT_UNFIXED_POLICY"
   _cfg_kv "NETWORK_GATE" "${NETWORK_GATE:-1}"
   _cfg_kv "NETWORK_GATE_HOST" "${NETWORK_GATE_HOST:-archlinux.org}"
   _cfg_kv "NETWORK_GATE_WAIT_S" "${NETWORK_GATE_WAIT_S:-20}"
