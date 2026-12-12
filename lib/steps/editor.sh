@@ -41,17 +41,67 @@ update_nvim_mason() {
   fi
 
   log "  Atualizando LSPs/tools do Mason.nvim..."
-  local rc
-  # MasonInstall espera os installers em headless e retorna erro se algum falhar.
-  # A comparação usa o registro atualizado, igual à lista de outdated do Mason.
-  nvim --headless "+lua local ok,err=pcall(function() local r=require('mason-registry'); assert(r.refresh(), 'registry refresh failed'); local names={}; for _,p in ipairs(r.get_installed_packages()) do if p:get_installed_version()~=p:get_latest_version() then names[#names+1]=p.name end end; if #names>0 then vim.cmd('MasonInstall '..table.concat(names,' ')) end end); if not ok then vim.api.nvim_err_writeln(tostring(err)); vim.cmd('cquit 1') end" +qa 2>&1 | _strip_ansi >> "$LOG_FILE"
-  rc=${PIPESTATUS[0]}
+  local lua out rc
+  lua="$(mktemp --suffix=.lua)" || return 1
+  # Instala cada pacote desatualizado pela API (Package:install com callback)
+  # em vez de :MasonInstall: o comando headless só devolve rc=1 e a causa fica
+  # no mason.log. Aqui cada falha sai em stdout como MASON_FAIL<TAB>nome<TAB>erro.
+  # Saída 3 = só falhas de download: URL do registro upstream quebrada (o jdtls
+  # apontou para um snapshot que a Eclipse já apagou, 404 em todo run) ou rede.
+  # A ferramenta instalada segue funcionando na versão anterior e nada local
+  # resolve isso, então vira warn; falha de registro ou de install segue fail.
+  cat >"$lua" <<'LUA'
+local ok, err = pcall(function()
+  local r = require('mason-registry')
+  assert(r.refresh(), 'registry refresh failed')
+  local pending, hard, soft = 0, 0, 0
+  for _, p in ipairs(r.get_installed_packages()) do
+    if p:get_installed_version() ~= p:get_latest_version() and not p:is_installing() then
+      pending = pending + 1
+      p:install({}, function(success, e)
+        if not success then
+          local msg = tostring(e):gsub('%s+', ' ')
+          io.stdout:write('MASON_FAIL\t' .. p.name .. '\t' .. msg .. '\n')
+          if msg:find('Failed to download file', 1, true) then soft = soft + 1 else hard = hard + 1 end
+        else
+          io.stdout:write('MASON_OK\t' .. p.name .. '\n')
+        end
+        pending = pending - 1
+      end)
+    end
+  end
+  vim.wait(280000, function() return pending == 0 end, 200)
+  if pending > 0 then error('timeout aguardando instalações do Mason') end
+  if hard > 0 then vim.cmd('cquit 1') end
+  if soft > 0 then vim.cmd('cquit 3') end
+end)
+if not ok then
+  io.stderr:write(tostring(err) .. '\n')
+  vim.cmd('cquit 1')
+end
+LUA
+  out="$(nvim --headless "+luafile ${lua}" +qa 2>&1)"
+  rc=$?
+  rm -f "$lua"
+  printf '%s\n' "$out" | _strip_ansi >> "$LOG_FILE"
+
+  local -a failed=()
+  mapfile -t failed < <(awk -F'\t' '$1 == "MASON_FAIL" { print $2 }' <<<"$out")
   if (( rc == 0 )); then
     log "  Mason.nvim: registros e ferramentas instaladas atualizados."
+    return 0
+  fi
+  if (( rc == 3 )); then
+    log "  Mason: download indisponível para ${failed[*]} (URL do registro upstream ou rede); versão instalada mantida."
+    STEP_REASON="Mason: download falhou para ${failed[*]}; versão anterior mantida"
+    return "$RC_WARN"
+  fi
+  if (( ${#failed[@]} > 0 )); then
+    STEP_REASON="Mason: falha ao instalar ${failed[*]}; veja o log"
   else
     STEP_REASON="Mason: falha ao atualizar registros ou ferramentas; veja o log"
   fi
-  return "$rc"
+  return 1
 }
 
 

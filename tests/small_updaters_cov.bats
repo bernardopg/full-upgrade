@@ -113,6 +113,28 @@ _npm_view() {
   [[ "$STEP_REASON" == "Mason: falha"* ]]
 }
 
+@test "update_nvim_mason: só download quebrado vira warn; falha de install segue fail" {
+  mkdir -p "$XDG_DATA_HOME/nvim/mason"
+  # URL do registro upstream com 404 (jdtls apontando para snapshot apagado).
+  stub_script nvim 'case "$*" in --version) exit 0 ;; esac
+printf "MASON_OK\tlua-language-server\n"
+printf "MASON_FAIL\tjdtls\tspawn: wget failed with exit code 8 and signal 0. Failed to download file \"https://x/y.tar.gz\".\n"
+exit 3'
+  STEP_REASON=""
+  update_nvim_mason >/dev/null || status=$?
+  [ "${status:-0}" -eq "$RC_WARN" ]
+  [[ "$STEP_REASON" == *"download falhou para jdtls"* ]]
+  grep -q "MASON_FAIL	jdtls" "$LOG_FILE"
+
+  stub_script nvim 'case "$*" in --version) exit 0 ;; esac
+printf "MASON_FAIL\tclangd\tinstaller crashed\n"
+exit 1'
+  STEP_REASON="" status=0
+  update_nvim_mason >/dev/null || status=$?
+  [ "$status" -eq 1 ]
+  [[ "$STEP_REASON" == "Mason: falha ao instalar clangd"* ]]
+}
+
 @test "update_omz: ausente, atualizado e rede fora" {
   export ZSH="$BATS_TEST_TMPDIR/omz"
   run update_omz
