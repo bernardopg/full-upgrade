@@ -49,7 +49,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | Chave | Default | Descrição |
 | --- | --- | --- |
 | `FULL_UPGRADE_SKIP` | vazio | Nomes exatos de steps a pular, separados por vírgula. Ambiente e config são unidos. |
-| `FULL_UPGRADE_DISABLED_INTEGRATIONS` | vazio | IDs estáveis de integrações desligadas: `openclaw`, `coderabbit`, `artcraft`, `cua-driver`. |
+| `FULL_UPGRADE_DISABLED_INTEGRATIONS` | vazio | IDs estáveis de integrações desligadas: `openclaw`, `coderabbit`, `artcraft`, `cua-driver`, `t3code`. |
 | `ENABLE_CUSTOM_TOOLS` | `0` | Liga Burp/Wireshark (que instalam pacote) e os plugins de `~/.config/full-upgrade/steps.d/`. |
 | `AUR_HELPER` | auto | `paru`, `yay` ou `pikaur`; vazio autodetecta nessa ordem. |
 | `PRIV_CMD` | auto | `sudo`, `doas`, `run0` ou `sudo-rs`; vazio usa `sudo`. |
@@ -122,6 +122,11 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `CLIPROXYAPI_KEEP_VERSIONS` | `2` | Versões do CLIProxyAPI mantidas em `<home>/versions` (a em uso e a de rollback); mínimo 1. |
 | `CLIPROXYAPI_RESTART_SERVICE` | `1` | Reinicia o serviço de usuário depois do update; se ele não volta ativo, o binário anterior é restaurado. `0` só troca o binário. |
 | `CLIPROXYAPI_SERVICE` | `cliproxyapi.service` | Unit `systemctl --user` do CLIProxyAPI. |
+| `T3CODE_CHANNEL` | `auto` | Canal do T3 Code: `auto` segue o das versões instaladas (qualquer nightly instalada = `nightly`); `nightly`, `stable` ou `preview` fixam. Vale para o app desktop e para o `t3 update` do serviço. |
+| `T3CODE_SERVICE_RESTART` | `auto` | Reinício do serviço no update. `auto` só reinicia sem agentes ativos (`app-t3code-agents.slice` vazia) e fora do próprio T3; senão a versão nova é baixada e fica um `todo` com `t3 service restart`. `always` reinicia mesmo com agentes; `never` nunca reinicia. Com o full-upgrade rodando dentro do T3, nunca reinicia. |
+| `T3CODE_DESKTOP_REBUILD` | `1` | Com o `t3code-bin` instalado numa nightly (pacote local, fora do AUR), reconstrói o pacote com a receita do AUR apontada para a nightly mais nova e instala com `pacman -U`. `0` só deixa um `todo`. |
+| `T3CODE_SERVICE_HOME` | `~/.t3` | T3 home do serviço em segundo plano (`runtime/service-state.json`). |
+| `T3CODE_BIN` | vazio | CLI `t3`; vazio procura `$T3CODE_SERVICE_HOME/bin/t3` e depois o `PATH`. |
 | `OLLAMA_MODELS_UPDATE` | `0` | `1` renova os modelos baixados do Ollama (`ollama pull` só traz as camadas que mudaram, mas um modelo pode ter dezenas de GB). |
 | `MCP_AUTO_UPDATE` | `0` | `1` renova o cache uv dos servidores MCP uvx. |
 | `MCP_HUB_RENDER` | `1` | Realinha as configs MCP de todos os harnesses ao hub `mcp/servers.json` do claude-env. |

@@ -112,6 +112,11 @@ IDE_EXT_CLIS|list||[IDE] CLIs VSCode-family para extensões (vazio = autodetecta
 CLIPROXYAPI_KEEP_VERSIONS|int||[Apps] Versões do CLIProxyAPI mantidas para rollback (mín. 1)
 CLIPROXYAPI_RESTART_SERVICE|bool||[Apps] Reinicia o serviço do CLIProxyAPI após o update (rollback se não subir)
 CLIPROXYAPI_SERVICE|string||[Apps] Unit systemd --user do CLIProxyAPI
+T3CODE_CHANNEL|enum|auto,nightly,stable,preview|[T3 Code] Canal do app e do serviço (auto = o das versões instaladas)
+T3CODE_SERVICE_RESTART|enum|auto,always,never|[T3 Code] Reinício do serviço no update (auto = só sem agentes ativos)
+T3CODE_DESKTOP_REBUILD|bool||[T3 Code] Reconstrói o t3code-bin local sobre a nightly com a receita do AUR
+T3CODE_SERVICE_HOME|path||[T3 Code] T3 home do serviço em segundo plano
+T3CODE_BIN|path||[T3 Code] CLI t3 (vazio = <home>/bin/t3, depois o PATH)
 ARTCRAFT_DIR|path||[Apps] Diretório da suíte Artcraft instalada por releases locais
 PROTON_GE_KEEP|int||[Apps] GE-Proton mantidos após instalar um novo (0 = nunca remove)
 PROTON_GE_DIR|path||[Apps] compatibilitytools.d do Steam (vazio = detecta)

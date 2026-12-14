@@ -390,6 +390,14 @@ run_all_steps() {
         step_skip "Atualizar TokenSave" "tokensave não instalado"
     fi
 
+    if integration_disabled t3code; then
+        step_skip "Atualizar T3 Code (app e serviço)" "integração desabilitada: t3code"
+    elif t3code_present; then
+        run_step "Atualizar T3 Code (app e serviço)" update_t3code
+    else
+        step_skip "Atualizar T3 Code (app e serviço)" "T3 Code não instalado"
+    fi
+
     if integration_disabled openclaw; then
         step_skip "Atualizar OpenClaw" "integração desabilitada: openclaw"
     elif has openclaw || [[ -x "${OPENCLAW_BIN:-}" ]]; then

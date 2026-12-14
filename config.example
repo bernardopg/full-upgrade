@@ -178,6 +178,19 @@ GITHUB_UPDATER_TOKEN_FROM_GH=0
 CLIPROXYAPI_KEEP_VERSIONS=2      # versões mantidas em <home>/versions (em uso + rollback; mín. 1)
 CLIPROXYAPI_RESTART_SERVICE=1    # 1 = reinicia o serviço de usuário após o update (rollback se não subir)
 CLIPROXYAPI_SERVICE="cliproxyapi.service"
+
+# ── T3 Code / T3 Code ────────────────────────────────────────────────────────
+# Canal do app desktop e do serviço: auto (o das versões instaladas), nightly,
+# stable ou preview.
+T3CODE_CHANNEL="auto"
+# Reinício do serviço no update: auto (só sem agentes ativos; com agentes a
+# versão nova é baixada e fica um todo com 't3 service restart'), always, never.
+T3CODE_SERVICE_RESTART="auto"
+# 1 = reconstrói o t3code-bin local sobre a nightly com a receita do AUR
+# (t3code-nightly-bin e a estável o step de pacotes já atualiza).
+T3CODE_DESKTOP_REBUILD=1
+T3CODE_SERVICE_HOME="$HOME/.t3"
+T3CODE_BIN=""            # vazio = $T3CODE_SERVICE_HOME/bin/t3, depois o PATH
 # Clones git de plugins Zsh fora do Oh My Zsh (espaço/vírgula; globs). Vazio =
 # ~/.local/share/zsh-*, ~/.zsh/plugins/*, $ZDOTDIR/plugins/*.
 ZSH_STANDALONE_PLUGIN_DIRS=""
@@ -215,7 +228,7 @@ FULL_UPGRADE_UV_TOOL_HOLD_IGNORE=""
 FULL_UPGRADE_DMS_PLUGINS_IGNORE=""
 # Integrações opcionais desabilitadas por ID estável (não depende do nome do
 # step). IDs: openclaw, coderabbit, artcraft, cua-driver.
-# Ex.: FULL_UPGRADE_DISABLED_INTEGRATIONS="openclaw,coderabbit"
+# Ex.: FULL_UPGRADE_DISABLED_INTEGRATIONS="openclaw,coderabbit"  (IDs: openclaw, coderabbit, artcraft, cua-driver, t3code)
 FULL_UPGRADE_DISABLED_INTEGRATIONS=""
 # Units systemd saciadas da auditoria de libs antigas (needrestart/checkservices):
 # não são reportadas como pendência nem candidatas a reinício. Use para units cujo

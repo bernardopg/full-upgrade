@@ -83,6 +83,11 @@ export FU_CONFIG_DIR FU_CONFIG_FILE
 : "${CLIPROXYAPI_KEEP_VERSIONS:=2}"  # versões do CLIProxyAPI mantidas em <home>/versions (a em uso + rollback; mínimo 1)
 : "${CLIPROXYAPI_RESTART_SERVICE:=1}" # 1 = reinicia o serviço de usuário do CLIProxyAPI após o update (rollback se não subir); 0 = só troca o binário
 : "${CLIPROXYAPI_SERVICE:=cliproxyapi.service}" # unit systemd --user do CLIProxyAPI
+: "${T3CODE_CHANNEL:=auto}"           # canal do T3 Code: auto (o das versões instaladas) | nightly | stable | preview
+: "${T3CODE_SERVICE_RESTART:=auto}"   # reinício do serviço T3 no update: auto (só sem agentes ativos) | always | never
+: "${T3CODE_DESKTOP_REBUILD:=1}"      # 1 = reconstrói o t3code-bin local sobre a nightly com a receita do AUR; 0 = só avisa (todo)
+: "${T3CODE_SERVICE_HOME:=${HOME}/.t3}" # T3 home do serviço em segundo plano (runtime/service-state.json)
+: "${T3CODE_BIN:=}"                   # CLI t3 (vazio = $T3CODE_SERVICE_HOME/bin/t3, depois o PATH)
 : "${OLLAMA_MODELS_UPDATE:=0}"       # 1 = step 'Atualizar modelos do Ollama' renova os modelos baixados (ollama pull); 0 = só informa
 : "${PROTON_GE_KEEP:=0}"             # GE-Proton mantidos em compatibilitytools.d após instalar um novo (0 = nunca remove)
 : "${PROTON_GE_DIR:=}"               # compatibilitytools.d do Steam (vazio = detecta o que já tem GE-Proton)
@@ -216,6 +221,11 @@ OLLAMA_SELF_UPDATE
 CLIPROXYAPI_KEEP_VERSIONS
 CLIPROXYAPI_RESTART_SERVICE
 CLIPROXYAPI_SERVICE
+T3CODE_CHANNEL
+T3CODE_SERVICE_RESTART
+T3CODE_DESKTOP_REBUILD
+T3CODE_SERVICE_HOME
+T3CODE_BIN
 ZSH_STANDALONE_PLUGIN_DIRS
 OLLAMA_MODELS_UPDATE
 PROTON_GE_KEEP
@@ -461,6 +471,7 @@ load_config() {
   export FULL_UPGRADE_REPO FULL_UPGRADE_UPDATE_CHANNEL FULL_UPGRADE_DISABLED_INTEGRATIONS STALE_SERVICES_IGNORE COREDUMP_IGNORE_EXE
   export FULL_UPGRADE_DMS_PLUGINS_IGNORE FULL_UPGRADE_UV_TOOL_HOLD_IGNORE DOCKER_PULL_JOBS CLAUDE_PLUGIN_PREFILTER
   export CLIPROXYAPI_KEEP_VERSIONS CLIPROXYAPI_RESTART_SERVICE CLIPROXYAPI_SERVICE ZSH_STANDALONE_PLUGIN_DIRS
+  export T3CODE_CHANNEL T3CODE_SERVICE_RESTART T3CODE_DESKTOP_REBUILD T3CODE_SERVICE_HOME T3CODE_BIN
   export OLLAMA_MODELS_UPDATE PROTON_GE_KEEP PROTON_GE_DIR APPIMAGE_DIRS NERD_FONTS_DIR EXPLOITDB_DIR
 
   # L4 — typo-guard: avisa (não bloqueia) sobre chaves de config mal-digitadas.
@@ -707,6 +718,17 @@ CLIPROXYAPI_KEEP_VERSIONS=2
 CLIPROXYAPI_RESTART_SERVICE=1
 CLIPROXYAPI_SERVICE="cliproxyapi.service"
 
+# ── T3 Code (app desktop e serviço em segundo plano) ──
+# Canal: auto (o das versões instaladas) | nightly | stable | preview.
+T3CODE_CHANNEL="auto"
+# Reinício do serviço no update: auto (só sem agentes ativos; senão baixa a
+# versão e deixa um todo com 't3 service restart') | always | never.
+T3CODE_SERVICE_RESTART="auto"
+# 1 = reconstrói o t3code-bin local sobre a nightly com a receita do AUR.
+T3CODE_DESKTOP_REBUILD=1
+T3CODE_SERVICE_HOME="$HOME/.t3"
+T3CODE_BIN=""            # vazio = $T3CODE_SERVICE_HOME/bin/t3, depois o PATH
+
 # ── Plugins Zsh avulsos (clones git fora do Oh My Zsh) ──
 # Vazio = detecta ~/.local/share/zsh-*, ~/.zsh/plugins/*, $ZDOTDIR/plugins/*.
 ZSH_STANDALONE_PLUGIN_DIRS=""
@@ -735,7 +757,7 @@ FULL_UPGRADE_PIP_USER_IGNORE=""
 # Ferramentas uv fixadas de propósito por restrição no uv-receipt.toml: o step
 # de ferramentas uv não acusa que ficaram atrás da última versão do PyPI.
 FULL_UPGRADE_UV_TOOL_HOLD_IGNORE=""
-# IDs estáveis de integrações opcionais desabilitadas (openclaw, coderabbit, artcraft, cua-driver).
+# IDs estáveis de integrações opcionais desabilitadas (openclaw, coderabbit, artcraft, cua-driver, t3code).
 FULL_UPGRADE_DISABLED_INTEGRATIONS=""
 # Units systemd saciadas da auditoria de libs antigas (needrestart/checkservices):
 # não são reportadas como pendência nem candidatas a reinício. Use para units cujo
@@ -888,6 +910,11 @@ show_config() {
   _cfg_kv "CLIPROXYAPI_KEEP_VERSIONS" "$CLIPROXYAPI_KEEP_VERSIONS"
   _cfg_kv "CLIPROXYAPI_RESTART_SERVICE" "$CLIPROXYAPI_RESTART_SERVICE"
   _cfg_kv "CLIPROXYAPI_SERVICE" "$CLIPROXYAPI_SERVICE"
+  _cfg_kv "T3CODE_CHANNEL" "$T3CODE_CHANNEL"
+  _cfg_kv "T3CODE_SERVICE_RESTART" "$T3CODE_SERVICE_RESTART"
+  _cfg_kv "T3CODE_DESKTOP_REBUILD" "$T3CODE_DESKTOP_REBUILD"
+  _cfg_kv "T3CODE_SERVICE_HOME" "$T3CODE_SERVICE_HOME"
+  _cfg_kv "T3CODE_BIN" "${T3CODE_BIN:-(auto)}"
   _cfg_kv "ZSH_STANDALONE_PLUGIN_DIRS" "${ZSH_STANDALONE_PLUGIN_DIRS:-(autodetect)}"
   _cfg_kv "OLLAMA_MODELS_UPDATE" "$OLLAMA_MODELS_UPDATE"
   _cfg_kv "PROTON_GE_KEEP" "$PROTON_GE_KEEP"

@@ -73,7 +73,7 @@ dentro de `packages`.
 | Rust | `rustup`, `cargo-install-update`, auditoria com `cargo-audit` e remediação opcional de CVEs (`AUTO_FIX_RUST_CVES`). |
 | Outras linguagens | Go (só reinstala o que mudou), .NET, Ruby gems, ghcup, Arduino CLI e ferramentas do mise (dentro do intervalo do config). |
 | Shell, editor e IDE | Oh My Zsh, plugins Zsh (customizados e clones git avulsos, como `~/.local/share/zsh-defer`), Neovim Lazy/Mason (download quebrado no registro vira `warn` com a versão instalada mantida), `hyprpm`, extensões VSCode/Cursor/Codium e cache do tldr. |
-| IA | Claude Code (CLI e plugins), Codex (plugins), Copilot, opencode, kilo, mimo, pi, Ollama, Hermes, TokenSave, droid, Kiro, grok, kimchi, muse, qodo, ori, pool, agent skills e servidores MCP uvx. |
+| IA | Claude Code (CLI e plugins), Codex (plugins), Copilot, opencode, kilo, mimo, pi, Ollama, Hermes, TokenSave, T3 Code (app desktop e serviço), droid, Kiro, grok, kimchi, muse, qodo, ori, pool, agent skills e servidores MCP uvx. |
 | Apps manuais | Programas fora de gerenciador com step dedicado: droid, Snyk CLI e GitKraken CLI (sha256 conferido), OWASP ZAP (core e add-ons), vite-plus, Herdr, cloudflared, CLIProxyAPI (sha256, troca atômica e rollback do serviço). `Doctor: apps manuais` aponta o que ainda não tem step. |
 | Componentes sem dono | O pacote instala, mas não mantém: extensões do `gh`, assinaturas do ClamAV (`freshclam`, só sem unit do freshclam ativa), ferramentas do mise, modelos do Ollama (opt-in `OLLAMA_MODELS_UPDATE`), bases `pacman -F`/pkgfile, templates do nuclei, Exploit-DB em clone git, bases e propriedades do rkhunter, plugins do krew, Helm, tmux, fish e dos gerenciadores Zsh, parsers do nvim-treesitter, Composer global e toolchains de juliaup/elan/coursier/SDKMAN!. |
 | Baixados à mão | Proton-GE (instala ao lado, `PROTON_GE_KEEP`), AppImages com zsync, Nerd Fonts (`NERD_FONTS_DIR`), arkenfox e Spicetify (reaplica depois do update do Spotify). |
@@ -93,6 +93,7 @@ ferramenta**: sem a ferramenta, o step vira `skip`.
 | `steps.d/60-openclaw.sh` | `update_openclaw` | `openclaw` no PATH ou `OPENCLAW_BIN` |
 | `steps.d/70-rtk.sh` | `update_rtk` | `rtk` no PATH ou `RTK_BIN` |
 | `steps.d/71-tokensave.sh` | `update_tokensave` | `tokensave` no PATH |
+| `steps.d/72-t3code.sh` | `update_t3code` | pacote `t3code-nightly-bin`/`t3code-bin`, serviço `t3code.service` ou CLI `t3` |
 | `steps.d/80-orca.sh` | `ensure_orca_ide` | Orca instalado; instalação nova só com `ENABLE_CUSTOM_TOOLS=1` |
 | `steps.d/81-antigravity.sh` | `ensure_antigravity` | Antigravity instalado |
 | `steps.d/85-obs.sh` | `update_obs_plugins` | Plugins do OBS presentes |
@@ -106,7 +107,30 @@ atualizar:
 | `steps.d/51-burp-suite.sh` | `ensure_burpsuite`, fallback PortSwigger e atalhos antigos |
 
 Uma integração pode ser desligada por ID estável, sem depender do nome do step:
-`FULL_UPGRADE_DISABLED_INTEGRATIONS="openclaw,coderabbit,artcraft,cua-driver"`.
+`FULL_UPGRADE_DISABLED_INTEGRATIONS="openclaw,coderabbit,artcraft,cua-driver,t3code"`.
+
+### T3 Code
+
+`Atualizar T3 Code (app e serviço)` mantém as duas instalações do T3 Code no
+mesmo canal (`T3CODE_CHANNEL`, por padrão o das versões já instaladas):
+
+- **App desktop.** `t3code-nightly-bin` e a estável `t3code-bin` vêm do AUR, e
+  quem os atualiza é o step de pacotes do sistema; aqui o step só compara com a
+  última release do canal e avisa quando o AUR ainda não acompanhou. O
+  `t3code-bin` instalado numa nightly é um pacote local que nenhum helper do AUR
+  atualiza: o step clona a receita do AUR, aponta para o AppImage da nightly mais
+  nova (com o sha256 publicado na release), roda `makepkg` e instala com
+  `pacman -U` (`T3CODE_DESKTOP_REBUILD`). Formato de PKGBUILD não reconhecido
+  vira `todo`, nunca um download sem checksum.
+- **Serviço em segundo plano.** Tem cópia própria em
+  `~/.t3/runtime/versions`, trocada por `t3 update --channel <canal>`.
+  Reiniciar o serviço derruba turnos de agentes, terminais e clientes remotos,
+  então com `T3CODE_SERVICE_RESTART=auto` o step só passa `--yes` quando a
+  `app-t3code-agents.slice` está vazia e o próprio full-upgrade não roda dentro
+  do T3. Caso contrário a versão nova é baixada e validada, o serviço continua
+  na atual e o step fecha em `todo` com `t3 service restart`.
+
+O app aberto continua na versão que carregou até ser reaberto.
 
 ### Suíte Artcraft
 

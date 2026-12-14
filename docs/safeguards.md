@@ -107,6 +107,11 @@ Plugin com histórico reescrito upstream e árvore limpa é realinhado em
   é atualizado por `tokensave upgrade --standalone`, que confere o binário
   atual contra a release antes de trocar. Se depois disso a versão ainda for
   menor que a release publicada, o step fecha em `warn`, nunca em `ok`.
+- **T3 Code:** o serviço em segundo plano só reinicia no update quando não há
+  agentes ativos e o full-upgrade não roda dentro do T3
+  (`T3CODE_SERVICE_RESTART=auto`); senão a versão nova fica baixada e o step
+  pede `t3 service restart`. A reconstrução local do `t3code-bin` só instala um
+  AppImage cujo sha256 veio da release do GitHub.
 - **Poetry:** quando o Poetry fixa `poetry-core`, o update de `pip --user` o
   ignora, evitando o ping-pong de versão entre os dois steps.
 - **Plugins do Claude Code:** o CLI é chamado sem os hooks de sessão do usuário

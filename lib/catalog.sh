@@ -82,6 +82,7 @@ Atualizar cache do tldr|shell|tldr,reference,cache,update,network|mutating|120|t
 Atualizar Hermes|ai|hermes,update,network|mutating|420|hermes|update_hermes|Atualiza Hermes CLI quando disponível.
 Atualizar RTK|ai|rtk,update,network|mutating|180|curl|update_rtk|Atualiza o RTK (Rust Token Killer) para a última release publicada no GitHub.
 Atualizar TokenSave|ai|tokensave,code-intelligence,update,network|mutating|300|tokensave|update_tokensave|Atualiza o TokenSave pelo self-updater oficial, preservando a instalação atual em caso de falha.
+Atualizar T3 Code (app e serviço)|ai|t3code,update,network,sudo,slow|mutating|1200||update_t3code|Mantém o T3 Code no canal instalado (nightly/stable): reconstrói o t3code-bin local sobre a nightly com a receita do AUR (t3code-nightly-bin e a estável ficam com o step de pacotes) e troca o serviço em segundo plano com t3 update, adiando o reinício enquanto houver agentes ativos.
 Atualizar OpenClaw|ai|openclaw,update,network|mutating|120|openclaw|update_openclaw|Atualiza OpenClaw quando disponível.
 Atualizar Claude Code CLI|ai|claude,update,network,slow|mutating|600|claude|update_claude_code|Atualiza Claude Code CLI (o instalador nativo baixa ~300 MB por release).
 Atualizar opencode|ai|opencode,update,network|mutating|180|opencode|update_opencode|Atualiza opencode (instalador próprio) via opencode upgrade.

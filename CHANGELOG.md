@@ -3,6 +3,20 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Adicionado
+
+- **`Atualizar T3 Code (app e serviço)`.** Mantém o app desktop e o serviço em
+  segundo plano do T3 Code no mesmo canal (`T3CODE_CHANNEL`, por padrão o das
+  versões instaladas). O `t3code-bin` instalado numa nightly, que nenhum helper
+  do AUR atualiza, é reconstruído com a receita do AUR apontada para o AppImage
+  da nightly mais nova, conferido pelo sha256 da release. O serviço é trocado
+  por `t3 update`; com agentes ativos, ou com o full-upgrade rodando dentro do
+  T3, a versão nova só é baixada e o step pede `t3 service restart`
+  (`T3CODE_SERVICE_RESTART`). Chaves `T3CODE_*` no config, no `--config-tui` e
+  na documentação; ID de integração `t3code`.
+- Teste que exige cada chave de `config_known_keys` no `--config`, no
+  `--config-example`, no `config.example`, em `docs/configuration.md` e no
+  `--config-tui`.
 
 ## [4.8.0] - 2026-12-12
 ### Adicionado
