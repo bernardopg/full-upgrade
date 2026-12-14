@@ -62,14 +62,14 @@ jobs:
           from mcp.server.fastmcp import FastMCP
           assert version('mcp') == '1.30.0'
           FastMCP('semgrep-sdk-compatibility-check')
-          # Override de opentelemetry-* (CVE-2026-114603): telemetria do
-          # Semgrep precisa importar com a família 1.45.x.
+          # Família opentelemetry-* (CVE-2026-114603 corrigida em 1.45.1, já
+          # exigida pelo pin upstream ~=1.45.2): telemetria precisa importar.
           import semgrep.telemetry  # noqa: F401
           assert version('opentelemetry-api') == version('opentelemetry-sdk')
           # Override de wcmatch (CVE-2026-132276): ignores do Semgrep usam wcmatch.glob.
           # Acompanha o pin de requirements-semgrep-overrides.txt.
           import wcmatch.glob  # noqa: F401
-          assert version('wcmatch') == '12.0.4'
+          assert version('wcmatch') == '13.0'
           print('Semgrep MCP compatibility OK:', version('semgrep'), version('mcp'),
                 'opentelemetry', version('opentelemetry-sdk'))
           PY
@@ -79,8 +79,8 @@ jobs:
       # O próprio pip-audit vem do mesmo lock, sem instalação ad-hoc não fixada.
       - name: Audit locked Python dependencies
         run: |
-          # MCP 1.30.0 corrige CVE-2026-59951 e opentelemetry 1.45.1 corrige
-          # CVE-2026-114603; wcmatch 11.2 corrige CVE-2026-132276. O override é do pin upstream
+          # MCP 1.30.0 corrige CVE-2026-59951 e wcmatch 11.2 corrige
+          # CVE-2026-132276. O override é do pin upstream
           # do Semgrep, NÃO uma exceção de segurança: qualquer CVE no lock
           # continua bloqueando. Compatibilidade do SDK é testada acima.
           python3 -m pip_audit --strict --require-hashes --disable-pip \
@@ -98,7 +98,7 @@ jobs:
 
       - name: Upload SARIF to GitHub code scanning
         if: always() && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: semgrep.sarif
           category: semgrep

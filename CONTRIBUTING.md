@@ -53,7 +53,7 @@ o CI e a validação de release.
 
 O `shellcheck` e o `bats` são **pinados** — o CI instala exatamente as mesmas
 versões do ambiente de desenvolvimento, via `scripts/install-shellcheck.sh`
-(0.11.0) e `scripts/install-bats.sh` (1.14.0). Antes disso o CI usava o pacote
+(0.12.0) e `scripts/install-bats.sh` (1.14.0). Antes disso o CI usava o pacote
 do Ubuntu (shellcheck 0.9.0) e reprovava código aprovado localmente. Ao subir
 uma versão, altere só o pin no script correspondente.
 

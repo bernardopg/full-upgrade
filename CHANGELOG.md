@@ -3,6 +3,20 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Manutenção
+
+- CI: `github/codeql-action` v4.39.7 e `softprops/action-gh-release` v3.0.6.
+  As demais actions já estavam na última versão.
+- CI: shellcheck 0.12.0 (a versão do Arch). O kcov passa do commit fixado do
+  master para o SHA da tag v44, que já traz as correções do motor de bash; o
+  `scripts/kcov-bash-quote-state.patch` aplica sem mudança.
+- CI: Semgrep 1.189.0, com o lock hash-pinned regenerado no latest compatível
+  (cryptography 51.0.1, httpx 0.29.0, uvicorn 0.57.0, entre outros). O
+  override de `opentelemetry-*` sai: o Semgrep 1.189.0 já exige
+  `opentelemetry~=1.45.2`, que contém a correção do CVE-2026-114603. Os
+  overrides de `mcp` 1.30.0 e `wcmatch` (agora 13.0) continuam: o Semgrep
+  ainda fixa `mcp==1.29.0` e `wcmatch~=8.3`. O `pip-audit --strict` não acha
+  CVE no lock.
 
 ## [4.9.0] - 2026-12-14
 ### Adicionado
