@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.9.0] - 2026-12-14
 ### Adicionado
 
 - **`Atualizar T3 Code (app e serviço)`.** Mantém o app desktop e o serviço em
