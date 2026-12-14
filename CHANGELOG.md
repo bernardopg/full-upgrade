@@ -3,6 +3,44 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- **Backup Timeshift relia o disco inteiro a cada envio.** O caminho enviado
+  levava o nome do snapshot, que muda a cada run, e o restic só pula arquivos
+  inalterados no mesmo caminho do envio anterior. Um run real gastou 71 min
+  lendo 365 GiB para subir 4 GiB ao homelab. Agora `@` e `@home` são montados
+  em caminho fixo (homelab e nuvem); o primeiro envio depois da mudança ainda é
+  uma leitura completa, e o resumo avisa quando isso acontece.
+- **Exclusões `**/X/**` deixavam o incremental lento.** O casamento de `**`
+  custa caro por caminho: com o caminho fixo, o envio já não relia nada, mas
+  ainda levava 45 min percorrendo 3M arquivos. Os padrões `**/X/**` e `**/X`
+  (sem curinga no meio) passam ao restic na forma relativa `X`, que exclui o
+  mesmo conteúdo em qualquer profundidade: o mesmo incremental caiu para 87 s.
+  O arquivo do usuário não é alterado.
+- **Cooldown de 1 dia virava um envio a cada 2 dias.** O carimbo guardava o fim
+  do envio; agora guarda o início, com 4h de folga.
+- `Backup Timeshift no homelab`: o erro ao abrir o repositório é classificado
+  (não inicializado, senha errada, SSH recusado ou falha transitória) e logado,
+  em vez de um `todo` genérico sem a causa. O exit 3 do restic (snapshot com
+  arquivos ilegíveis) vira `warn` sem reenviar tudo no run seguinte.
+- O alcance do servidor é testado pelo próprio SFTP, então funciona com uma
+  chave restrita a `internal-sftp`.
+- O step do homelab não depende mais do portão de internet: só precisa da LAN.
+
+### Adicionado
+
+- `Backup Timeshift no homelab`: retenção por calendário
+  (`HOMELAB_BACKUP_KEEP_DAILY`, `_WEEKLY`, `_MONTHLY`), prune espaçado
+  (`HOMELAB_BACKUP_PRUNE_DAYS`), `restic check` periódico pelo cliente
+  (`HOMELAB_BACKUP_CHECK_DAYS`, `HOMELAB_BACKUP_CHECK_SUBSET`), escalonamento
+  para `todo` quando o último envio passa de `HOMELAB_BACKUP_STALE_DAYS`, e
+  intervalo de progresso próprio (`HOMELAB_BACKUP_PROGRESS_INTERVAL`).
+- Progresso do envio sem a porcentagem oscilante do scan (`lendo… X de ≥Y`
+  até o restic conhecer o total), resumo com arquivos inalterados e retenção
+  numa linha (a tabela do `forget` vai só para o log).
+- `docs/safeguards.md`: recomendações de servidor (chave só-SFTP, snapshots
+  read-only do repositório, cópia fora de casa).
+
 ### Manutenção
 
 - CI: `github/codeql-action` v4.39.7 e `softprops/action-gh-release` v3.0.6.

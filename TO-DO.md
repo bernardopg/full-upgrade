@@ -25,6 +25,8 @@ Base deste ciclo:
   `--mode doctor` real fechou com 31 ok, 0 warn, 1 todo (pacote oficial
   publicado após o sync) e 0 fail. O applet ganhou identidade visual própria
   (ícones Material Symbols monocromáticos, gerados por `scripts/gen-icons.py`).
+- Série Y (2026-12-14): auditoria do backup no homelab a partir do run real
+  da v4.8.0 (71 min relendo 365 GiB a cada envio), da config e do servidor.
 
 Convenções obrigatórias em todos os itens:
 
@@ -46,6 +48,169 @@ só — os testes novos falham sem a reclassificação) — ☑ CONCLUÍDA (suí
 completa verde), **(2)** T1 (split do doctor.sh) — ☑ CONCLUÍDA (6 módulos, 65 funções)
 e **(3)** T2+T3 (preflight.sh e extrações) — ☑ CONCLUÍDA (suíte completa
 verdes). Restam T4/T5 (documentação de regra e guard-rail opcional).
+
+---
+
+## Série Y — Auditoria do backup no homelab (2026-12-14)
+
+Revisão crítica do step `Backup Timeshift no homelab` a partir do run real
+20261214-004508 (v4.8.0), da config pessoal e do servidor `arch-legacy`. O
+step levou 71m42s de um run de ~90 min: `Concluído: 2920095 novo(s), 0
+alterado(s) · 4.0GiB enviados · 365.2GiB processados`. Itens de servidor (Y3–Y5)
+ficam fora do repositório; o registro aqui documenta a decisão e o estado.
+
+### Funcionamento e lógica
+
+#### Y1 — 🔴 M ☑ Todo envio relê o snapshot inteiro (sem snapshot pai)
+
+O backup usa `.../timeshift-btrfs/snapshots/<NOME>/@` como origem, e `<NOME>`
+muda a cada run. O restic só pula arquivos inalterados no **mesmo caminho** do
+snapshot anterior, então lê e faz hash de ~365 GiB em todo envio. Prova local
+com dois snapshots montados no mesmo caminho fixo: 0 → 4394 arquivos
+`unmodified`. Montar `@` e `@home` do snapshot em caminhos fixos
+(`subvol=`), o que corrige também o backup em nuvem (mesmo núcleo). Teste que
+garanta caminho estável entre runs.
+
+**Feito:** `@` e `@home` montados em `/run/full-upgrade-timeshift-<destino>/@` e
+`/@home` (`subvol=`), top-level só para descobrir o snapshot. O incremental
+expôs um segundo gargalo: com o caminho fixo nada era relido, mas o envio ainda
+levava 45 min por causa dos 20 padrões `**/X/**` do arquivo de exclusões (o
+casamento de `**` custa caro por caminho). `timeshift_restic_fast_excludes`
+passa ao restic a forma relativa `X`, que exclui o mesmo conteúdo. Medido no
+servidor real (2026-12-14): 1º envio no layout novo 51m50s (leitura completa,
+esperada); 2º 45m35s com os padrões antigos; 3º **89 s** no step inteiro
+(`2920095 inalterado(s)`, 42 KiB enviados). Antes: 71m42s.
+
+#### Y2 — 🔴 P ☑ Cooldown de 1 dia vira envio a cada 2 dias
+
+O carimbo é gravado no fim do envio (02:14), mas o run do dia seguinte chega
+ao step por volta de 01:03: 22h49m < 24h, e o step pula. Gravar o instante de
+início do envio e tolerar uma folga na janela.
+
+**Feito:** Carimbo grava o início do envio; janela com folga de 4h (`TIMESHIFT_COOLDOWN_SLACK_S`). Vale para nuvem e homelab.
+
+#### Y3 — 🔴 M ☑ Servidor: repositório sem snapshots read-only
+
+`/srv/nas/backups` (subvolume 258) não entra na rotação de
+`/srv/nas/.snapshots` (só `dados` e `nextcloud`). Um `forget` errado ou um
+cliente comprometido apaga a única cópia. Incluir `backups` na rotação.
+
+**Feito:** Servidor: `subvolume backups` no `btrbk.conf` (14d 8w 6m); primeiro snapshot `backups.20261214T1733`. Registrado no repositório `homelab` (`stack/nas/btrbk.conf`). `docs/safeguards.md` recomenda o mesmo para qualquer servidor.
+
+#### Y4 — 🟡 M ☑ Chave do backup sem restrição
+
+O restic usa `homelab_ed25519`, que é shell completo no servidor. Chave
+dedicada com `restrict,command="internal-sftp"` e alias SSH próprio; o teste de
+alcance do step deixa de depender de executar comando remoto.
+
+**Feito:** Chave `~/.ssh/homelab_backup_ed25519` com `restrict,from=LAN/tailnet,command="internal-sftp"`, alias `homelab-backup` e config apontando para ele. Shell e port forward recusados. O alcance passou de `ssh HOST true` para `sftp -b /dev/null HOST`.
+
+#### Y5 — 🔴 G ◐ Backup do PC sem cópia fora de casa
+
+`TIMESHIFT_CLOUD_BACKUP=0` e o `homelab-restic-offsite` do servidor só cobre
+`dados`/`nextcloud`. Replicar o repositório (já criptografado) do servidor para
+o OneDrive a partir de um snapshot read-only, sem pesar no PC.
+
+**Em andamento:** servidor com `homelab-timeshift-offsite` (diário 15:30):
+`rclone sync` de um snapshot read-only para `onedrive:homelab/archlinux-timeshift`,
+attic de 30 dias e `--max-delete 2000`; repositório `homelab` (`stack/nas/`).
+Primeira cópia (~160 GiB, 5 MiB/s de dia) iniciada em 2026-12-14 17:35. Fecha
+quando a primeira cópia terminar. O repositório antigo da nuvem
+(`onedrive:full-upgrade/timeshift`, 314 GiB, sem envio desde 2026-11-21) fica
+redundante; apagar é decisão do dono.
+
+#### Y6 — 🟡 M ☑ Nenhum `restic check`
+
+A integridade do repositório nunca é verificada. Checagem periódica
+(`HOMELAB_BACKUP_CHECK_DAYS`) com `--read-data-subset`, pelo cliente, para a
+senha não precisar morar no servidor.
+
+**Feito:** `_homelab_backup_maybe_check`: `restic check --read-data-subset` a cada `HOMELAB_BACKUP_CHECK_DAYS` (30) com `HOMELAB_BACKUP_CHECK_SUBSET` (5%). Erro vira `todo`; lock (exit 11), `warn`.
+
+#### Y7 — 🟡 P ☑ `restic cat config` engole a causa do erro
+
+`>/dev/null 2>&1` transforma lock, permissão, host key e repositório
+inexistente no mesmo `todo`. Classificar a saída e logar a causa.
+
+**Feito:** `_homelab_backup_open_repo` classifica por exit code (10 inexistente, 12 senha) e saída (SSH recusado); outras falhas viram `warn`. A causa vai para a tela e o log.
+
+#### Y8 — 🟡 P ☑ Exit 3 do restic tratado como falha
+
+Exit 3 = snapshot criado com arquivos ilegíveis. Hoje vira "falha no upload",
+não grava carimbo e reenvia tudo no run seguinte. Vira `warn` com carimbo, sem
+retenção.
+
+**Feito:** Exit 3: carimbo gravado, `warn` com motivo próprio, retenção pulada.
+
+#### Y9 — 🟡 P ☑ Servidor fora do ar por dias passa despercebido
+
+Cada run mostra o mesmo `warn` "adiado" sem a idade do último envio. Mostrar a
+idade e escalar para `todo` depois de `HOMELAB_BACKUP_STALE_DAYS`.
+
+**Feito:** `_homelab_backup_finish`: o motivo do `warn` traz a idade do último envio (a partir de 1 dia) e vira `todo` depois de `HOMELAB_BACKUP_STALE_DAYS` (7).
+
+#### Y10 — 🟢 P ☑ Tag `network` num step só de LAN
+
+O portão de conectividade testa a internet; com a internet fora e a LAN de pé,
+o step vira `warn` à toa. O step já sonda o servidor com timeout próprio.
+
+**Feito:** Tag `network` trocada por `lan` (entrou na allowlist de singletons).
+
+#### Y11 — 🟢 P ☑ Retenção conta envios, não tempo
+
+`--keep-last 7` com cooldown guarda 7 envios. Somar `--keep-daily`,
+`--keep-weekly` e `--keep-monthly` configuráveis.
+
+**Feito:** `HOMELAB_BACKUP_KEEP_DAILY` (7), `_WEEKLY` (4), `_MONTHLY` (6), somados ao `--keep-last`; `0` desliga cada regra.
+
+#### Y12 — 🟢 P ☑ `--prune` a cada envio
+
+Prune reescreve packs e pede lock exclusivo. `forget` em todo envio, `--prune`
+a cada `HOMELAB_BACKUP_PRUNE_DAYS`.
+
+**Feito:** `forget` em todo envio; `--prune` a cada `HOMELAB_BACKUP_PRUNE_DAYS` (7), com carimbo próprio. A nuvem segue com prune em todo envio.
+
+### Saída na tela
+
+#### Y13 — 🟡 P ☑ Porcentagem oscila durante o scan
+
+73 → 95 → 88 → 99 → 81 … 79%: o total cresce enquanto o scan roda, e o ETA só
+aparece aos 1h08m (fim do scan). Sem `seconds_remaining`, mostrar bytes lidos
+de um total ainda parcial, sem porcentagem.
+
+**Feito:** Sem `seconds_remaining` (scan rodando): `lendo… X de ≥Y · scan em andamento`. O consumidor marca o fim do scan no primeiro ETA.
+
+#### Y14 — 🟢 P ☑ Tabela crua do `forget`
+
+~200 colunas, com o caminho de cada snapshot em duas linhas. Saída completa só
+no log; na tela, uma linha com versões mantidas e removidas.
+
+**Feito:** `_ts_restic_forget`: saída completa só no log; na tela, `Retenção: N versão(ões) mantida(s), M removida(s); prune feito.`
+
+#### Y15 — 🟢 P ☑ Mensagens com chave e destino errados
+
+`Progresso a cada 60s (TIMESHIFT_CLOUD_PROGRESS_INTERVAL)` no step do homelab,
+e "ao repositório criptografado..." sem destino. Nomear o destino no início e a
+chave certa.
+
+**Feito:** Início do envio nomeia o destino; chave `HOMELAB_BACKUP_PROGRESS_INTERVAL` própria (`TS_RESTIC_PROGRESS_KEY`).
+
+#### Y16 — 🟡 P ☑ Resumo não acusa leitura completa
+
+`0 alterado(s)` com milhões de arquivos novos escondeu o Y1. Com
+`files_unmodified == 0`, avisar que não houve snapshot anterior comparável.
+
+**Feito:** Resumo com `N inalterado(s)` e aviso "Leitura completa" quando `files_unmodified == 0`.
+
+### Setup e configs
+
+#### Y17 — 🟢 P ☑ Comentários e docs prometem "minutos" na LAN
+
+`config.example`, `cloud_backup.sh` e `docs/safeguards.md`. Revisar depois do
+Y1, com tempos medidos. A senha do homelab é a mesma do repositório da nuvem
+(`restic-timeshift-password`): documentar a escolha.
+
+**Feito:** `config.example`, `docs/safeguards.md` (seção nova "Servidor") e `docs/configuration.md` revistos. A senha compartilhada com a nuvem é escolha documentada na config pessoal ("um segredo só para guardar fora da máquina"); fica.
 
 ---
 

@@ -80,11 +80,19 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `TIMESHIFT_CLOUD_PROGRESS_INTERVAL` | `60` | Segundos entre heartbeats do upload. |
 | `TIMESHIFT_CLOUD_COOLDOWN_DAYS` | `7` | Dias mínimos entre envios; dentro da janela o step vira `skip`. `0` envia em todo run. O carimbo do último envio fica em `~/.local/state/full-upgrade/timeshift-cloud-last-ok`. |
 | `HOMELAB_BACKUP` | `0` | `1` replica o mesmo snapshot (`@` + `@home`) num repositório Restic de um servidor da rede local, via SFTP. Ver [Salvaguardas](safeguards.md#backup-no-homelab). |
-| `HOMELAB_BACKUP_REPOSITORY` | vazio | Repositório Restic, ex.: `sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift`. O host pode ser alias do `~/.ssh/config`. |
+| `HOMELAB_BACKUP_REPOSITORY` | vazio | Repositório Restic, ex.: `sftp:homelab-backup:/srv/nas/backups/meu-host-timeshift`. O host pode ser alias do `~/.ssh/config`, de preferência com uma chave só-SFTP. |
 | `HOMELAB_BACKUP_PASSWORD_FILE` | `~/.config/full-upgrade/restic-homelab-password` | Senha do Restic. Perdê-la torna o backup irrecuperável. |
 | `HOMELAB_BACKUP_EXCLUDE_FILE` | o mesmo da nuvem | Padrões Restic para omitir caches e artefatos. |
 | `HOMELAB_BACKUP_KEEP` | `7` | Versões mantidas no servidor. |
 | `HOMELAB_BACKUP_COOLDOWN_DAYS` | `1` | Dias mínimos entre envios; `0` envia em todo run. Carimbo em `~/.local/state/full-upgrade/homelab-backup-last-ok`. |
+| `HOMELAB_BACKUP_KEEP_DAILY` | `7` | Versões diárias mantidas, além das últimas (`0` desliga). |
+| `HOMELAB_BACKUP_KEEP_WEEKLY` | `4` | Versões semanais mantidas (`0` desliga). |
+| `HOMELAB_BACKUP_KEEP_MONTHLY` | `6` | Versões mensais mantidas (`0` desliga). |
+| `HOMELAB_BACKUP_PRUNE_DAYS` | `7` | Dias entre `restic prune`; o `forget` roda em todo envio. `0` faz prune em todo envio. |
+| `HOMELAB_BACKUP_CHECK_DAYS` | `30` | Dias entre `restic check` do repositório, rodado pelo cliente (`0` desliga). Repositório com erro vira `todo`. |
+| `HOMELAB_BACKUP_CHECK_SUBSET` | `5%` | Fração dos dados lida e conferida a cada `check` (`--read-data-subset`). |
+| `HOMELAB_BACKUP_STALE_DAYS` | `7` | Com o servidor fora ou o envio falhando, o `warn` vira `todo` quando o último envio passou de N dias (`0` desliga). |
+| `HOMELAB_BACKUP_PROGRESS_INTERVAL` | `60` | Segundos entre linhas de progresso do envio. |
 
 ### Pacotes e limpeza
 

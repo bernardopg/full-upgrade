@@ -33,11 +33,19 @@ export FU_CONFIG_DIR FU_CONFIG_FILE
 : "${TIMESHIFT_CLOUD_COOLDOWN_DAYS:=7}"  # dias mínimos entre envios (0 = todo run)
 # Réplica Timeshift num servidor da rede local (Restic via SFTP)
 : "${HOMELAB_BACKUP:=0}"
-: "${HOMELAB_BACKUP_REPOSITORY:=}"   # ex.: sftp:homelab-lan:/srv/nas/backups/<host>-timeshift
+: "${HOMELAB_BACKUP_REPOSITORY:=}"   # ex.: sftp:homelab-backup:/srv/nas/backups/<host>-timeshift
 : "${HOMELAB_BACKUP_PASSWORD_FILE:=${FU_CONFIG_DIR}/restic-homelab-password}"
 : "${HOMELAB_BACKUP_EXCLUDE_FILE:=${TIMESHIFT_CLOUD_EXCLUDE_FILE}}"
 : "${HOMELAB_BACKUP_KEEP:=7}"
 : "${HOMELAB_BACKUP_COOLDOWN_DAYS:=1}"  # dias mínimos entre envios (0 = todo run)
+: "${HOMELAB_BACKUP_KEEP_DAILY:=7}"  # versões diárias mantidas (0 desliga)
+: "${HOMELAB_BACKUP_KEEP_WEEKLY:=4}"  # versões semanais mantidas (0 desliga)
+: "${HOMELAB_BACKUP_KEEP_MONTHLY:=6}"  # versões mensais mantidas (0 desliga)
+: "${HOMELAB_BACKUP_PRUNE_DAYS:=7}"  # dias entre prunes; o forget roda em todo envio (0 = todo envio)
+: "${HOMELAB_BACKUP_CHECK_DAYS:=30}"  # dias entre `restic check` (0 desliga)
+: "${HOMELAB_BACKUP_CHECK_SUBSET:=5%}"  # fração dos dados lida pelo check
+: "${HOMELAB_BACKUP_STALE_DAYS:=7}"  # sem envio há N dias, o warn vira todo (0 desliga)
+: "${HOMELAB_BACKUP_PROGRESS_INTERVAL:=60}"  # segundos entre linhas de progresso do envio
 # Doctor: limiares de saúde
 : "${BTRFS_DEVICE_STATS_ACK_SHA256:=}" # fingerprint opcional do histórico Btrfs reconhecido
 : "${BTRFS_SCRUB_MAX_DAYS:=30}"     # alerta se o último scrub btrfs em / for mais antigo que isso
@@ -167,6 +175,14 @@ HOMELAB_BACKUP_PASSWORD_FILE
 HOMELAB_BACKUP_EXCLUDE_FILE
 HOMELAB_BACKUP_KEEP
 HOMELAB_BACKUP_COOLDOWN_DAYS
+HOMELAB_BACKUP_KEEP_DAILY
+HOMELAB_BACKUP_KEEP_WEEKLY
+HOMELAB_BACKUP_KEEP_MONTHLY
+HOMELAB_BACKUP_PRUNE_DAYS
+HOMELAB_BACKUP_CHECK_DAYS
+HOMELAB_BACKUP_CHECK_SUBSET
+HOMELAB_BACKUP_STALE_DAYS
+HOMELAB_BACKUP_PROGRESS_INTERVAL
 MIRROR_TOOL
 MIRROR_MAX_AGE_DAYS
 AUR_HELPER
@@ -460,6 +476,7 @@ load_config() {
   export TIMESHIFT_CLOUD_REPOSITORY TIMESHIFT_CLOUD_PASSWORD_FILE TIMESHIFT_CLOUD_RCLONE_CONFIG
   export TIMESHIFT_CLOUD_EXCLUDE_FILE TIMESHIFT_CLOUD_PROGRESS_INTERVAL TIMESHIFT_CLOUD_COOLDOWN_DAYS
   export HOMELAB_BACKUP HOMELAB_BACKUP_REPOSITORY HOMELAB_BACKUP_PASSWORD_FILE HOMELAB_BACKUP_EXCLUDE_FILE HOMELAB_BACKUP_KEEP HOMELAB_BACKUP_COOLDOWN_DAYS
+  export HOMELAB_BACKUP_KEEP_DAILY HOMELAB_BACKUP_KEEP_WEEKLY HOMELAB_BACKUP_KEEP_MONTHLY HOMELAB_BACKUP_PRUNE_DAYS HOMELAB_BACKUP_CHECK_DAYS HOMELAB_BACKUP_CHECK_SUBSET HOMELAB_BACKUP_STALE_DAYS HOMELAB_BACKUP_PROGRESS_INTERVAL
   export BACKUP_CONFIGS BACKUP_KEEP BACKUP_PATHS
   export BTRFS_DEVICE_STATS_ACK_SHA256
   export BTRFS_SCRUB_MAX_DAYS BOOT_TIME_WARN_S FWUPD_HSI_MIN FWUPD_RUNTIME_ACCEPT ARCH_AUDIT_UNFIXED_POLICY DOCKER_INFO_TIMEOUT_S ORPHAN_CLEANUP_MAX_ROUNDS COREDUMP_KEEP_DAYS CODEX_TMP_KEEP_DAYS
@@ -534,11 +551,19 @@ TIMESHIFT_CLOUD_COOLDOWN_DAYS=7  # dias mínimos entre envios (0 = todo run)
 
 # ── Réplica Timeshift no homelab (Restic via SFTP na rede local) ──
 HOMELAB_BACKUP=0
-HOMELAB_BACKUP_REPOSITORY=""  # ex.: "sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift"
+HOMELAB_BACKUP_REPOSITORY=""  # ex.: "sftp:homelab-backup:/srv/nas/backups/meu-host-timeshift"
 HOMELAB_BACKUP_PASSWORD_FILE="$HOME/.config/full-upgrade/restic-homelab-password"
 HOMELAB_BACKUP_EXCLUDE_FILE="$HOME/.config/full-upgrade/restic-timeshift-excludes"
 HOMELAB_BACKUP_KEEP=7
 HOMELAB_BACKUP_COOLDOWN_DAYS=1  # dias mínimos entre envios (0 = todo run)
+HOMELAB_BACKUP_KEEP_DAILY=7  # versões diárias mantidas (0 desliga)
+HOMELAB_BACKUP_KEEP_WEEKLY=4  # versões semanais mantidas (0 desliga)
+HOMELAB_BACKUP_KEEP_MONTHLY=6  # versões mensais mantidas (0 desliga)
+HOMELAB_BACKUP_PRUNE_DAYS=7  # dias entre prunes; o forget roda em todo envio (0 = todo envio)
+HOMELAB_BACKUP_CHECK_DAYS=30  # dias entre `restic check` (0 desliga)
+HOMELAB_BACKUP_CHECK_SUBSET="5%"  # fração dos dados lida pelo check
+HOMELAB_BACKUP_STALE_DAYS=7  # sem envio há N dias, o warn vira todo (0 desliga)
+HOMELAB_BACKUP_PROGRESS_INTERVAL=60  # segundos entre linhas de progresso do envio
 
 # ── Backup de configs críticas de /etc ──
 BACKUP_CONFIGS=1
@@ -847,6 +872,14 @@ show_config() {
   _cfg_kv "HOMELAB_BACKUP_EXCLUDE_FILE" "$HOMELAB_BACKUP_EXCLUDE_FILE"
   _cfg_kv "HOMELAB_BACKUP_KEEP" "$HOMELAB_BACKUP_KEEP"
   _cfg_kv "HOMELAB_BACKUP_COOLDOWN_DAYS" "$HOMELAB_BACKUP_COOLDOWN_DAYS"
+  _cfg_kv "HOMELAB_BACKUP_KEEP_DAILY" "$HOMELAB_BACKUP_KEEP_DAILY"
+  _cfg_kv "HOMELAB_BACKUP_KEEP_WEEKLY" "$HOMELAB_BACKUP_KEEP_WEEKLY"
+  _cfg_kv "HOMELAB_BACKUP_KEEP_MONTHLY" "$HOMELAB_BACKUP_KEEP_MONTHLY"
+  _cfg_kv "HOMELAB_BACKUP_PRUNE_DAYS" "$HOMELAB_BACKUP_PRUNE_DAYS"
+  _cfg_kv "HOMELAB_BACKUP_CHECK_DAYS" "$HOMELAB_BACKUP_CHECK_DAYS"
+  _cfg_kv "HOMELAB_BACKUP_CHECK_SUBSET" "$HOMELAB_BACKUP_CHECK_SUBSET"
+  _cfg_kv "HOMELAB_BACKUP_STALE_DAYS" "$HOMELAB_BACKUP_STALE_DAYS"
+  _cfg_kv "HOMELAB_BACKUP_PROGRESS_INTERVAL" "$HOMELAB_BACKUP_PROGRESS_INTERVAL"
   _cfg_kv "MIRROR_TOOL" "$MIRROR_TOOL"
   _cfg_kv "MIRROR_MAX_AGE_DAYS" "$MIRROR_MAX_AGE_DAYS"
   _cfg_kv "AUR_HELPER" "${AUR_HELPER:-(nenhum)}"

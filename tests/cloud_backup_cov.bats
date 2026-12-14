@@ -105,7 +105,11 @@ esac'
   [[ "$output" == *"Exclusões de caches/artefatos"* ]]
   [[ "$output" == *"armazenado no OneDrive via Restic"* ]]
   [[ "$output" == *"manter as 3 versões"* ]]
-  grep -q -- "--exclude-file $TIMESHIFT_CLOUD_EXCLUDE_FILE" "$BATS_TEST_TMPDIR/restic"
+  # O restic recebe uma cópia normalizada (padrões **/X na forma rápida), que
+  # é apagada depois do envio.
+  local used; used="$(grep -o -- '--exclude-file [^ ]*' "$BATS_TEST_TMPDIR/restic" | cut -d' ' -f2)"
+  [[ "$used" == */fu-restic-excludes.* ]]
+  [ ! -e "$used" ]
   grep -q -- "forget --tag full-upgrade-timeshift --group-by  --keep-last 3 --prune" "$BATS_TEST_TMPDIR/restic"
   stub_calls sudo | grep -q "chown -R"
 }

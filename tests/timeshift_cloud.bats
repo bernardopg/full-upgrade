@@ -256,7 +256,7 @@ STUB
 }
 
 @test "timeshift cloud: heartbeats respeitam o intervalo configurado" {
-  local json='{"message_type":"status","seconds_elapsed":10,"total_files":10,"files_done":5,"total_bytes":1000,"bytes_done":500}'
+  local json='{"message_type":"status","seconds_elapsed":10,"seconds_remaining":10,"total_files":10,"files_done":5,"total_bytes":1000,"bytes_done":500}'
   local saida
 
   # Três status seguidos, intervalo de 3600s: só o primeiro sai.
@@ -271,7 +271,8 @@ STUB
 @test "timeshift cloud: 100% de leitura é anunciado como envio ao remoto" {
   local json='{"message_type":"status","seconds_elapsed":4200,"total_files":128900,"files_done":128900,"total_bytes":39514362675,"bytes_done":39514362675}'
 
-  run timeshift_cloud_progress_line "$json"
+  # Scan já terminado (o consumidor viu um ETA antes): leitura completa.
+  run timeshift_cloud_progress_line "$json" "" "" 1
 
   [[ "$output" == *"enviando pacotes ao remoto"* ]]
   [[ "$output" == *"36.7GiB lidos"* ]]
@@ -314,16 +315,22 @@ STUB
   [ "$(cat "$TIMESHIFT_CLOUD_STAMP")" = "1000000" ]
   run timeshift_cloud_cooldown_active $(( 1000000 + 2 * 86400 + 60 ))
   [ "$status" -eq 0 ]
-  [ "$output" = "cooldown: último envio há 2d (< 7d); próximo em ~5d" ]
+  [ "$output" = "cooldown: último envio há 2d (< 7d); próximo em ~4d20h" ]
 }
 
-@test "timeshift cloud: cooldown expira exatamente após N dias" {
+# O carimbo guarda o início do envio, e os steps anteriores variam de duração:
+# sem a folga de 4h, um run diário no mesmo horário pulava por minutos e o
+# cooldown de 1 dia virava um envio a cada 2 dias.
+@test "timeshift cloud: cooldown expira N dias menos a folga de 4h" {
   TIMESHIFT_CLOUD_STAMP="$BATS_TEST_TMPDIR/stamp"
   TIMESHIFT_CLOUD_COOLDOWN_DAYS=7
   timeshift_cloud_mark_done 1000000
-  run timeshift_cloud_cooldown_active $(( 1000000 + 7 * 86400 - 1 ))
+  run timeshift_cloud_cooldown_active $(( 1000000 + 7 * 86400 - 14400 - 1 ))
   [ "$status" -eq 0 ]
-  run timeshift_cloud_cooldown_active $(( 1000000 + 7 * 86400 ))
+  run timeshift_cloud_cooldown_active $(( 1000000 + 7 * 86400 - 14400 ))
+  [ "$status" -eq 1 ]
+  TIMESHIFT_CLOUD_COOLDOWN_DAYS=1
+  run timeshift_cloud_cooldown_active $(( 1000000 + 86400 - 600 ))
   [ "$status" -eq 1 ]
 }
 
@@ -344,4 +351,67 @@ STUB
   timeshift_cloud_mark_done 2000000
   run timeshift_cloud_cooldown_active 1000000
   [ "$status" -eq 1 ]
+}
+
+# Sem ETA o scan ainda roda e o total cresce junto com a leitura: num run real
+# a porcentagem oscilou 73 → 95 → 88 → 99 → 81%. A linha mostra o volume lido
+# contra um total parcial, sem porcentagem, e o mesmo vale para 100% lido.
+@test "timeshift cloud: durante o scan não há porcentagem nem envio anunciado" {
+  local json='{"message_type":"status","seconds_elapsed":61,"total_files":124816,"files_done":92753,"total_bytes":25446563020,"bytes_done":18576359014}'
+  run timeshift_cloud_progress_line "$json"
+  [[ "$output" == "lendo… 17.2GiB de ≥23.6GiB"* ]]
+  [[ "$output" == *"scan em andamento"* ]]
+  [[ "$output" != *"%"* ]]
+  json='{"message_type":"status","seconds_elapsed":61,"total_files":10,"files_done":10,"total_bytes":1000,"bytes_done":1000}'
+  run timeshift_cloud_progress_line "$json"
+  [[ "$output" == "lendo…"* ]]
+}
+
+@test "timeshift cloud: consumidor só mostra % depois do primeiro ETA" {
+  local scan='{"message_type":"status","seconds_elapsed":5,"total_files":10,"files_done":5,"total_bytes":1000,"bytes_done":500}'
+  local eta='{"message_type":"status","seconds_elapsed":6,"seconds_remaining":4,"total_files":10,"files_done":6,"total_bytes":1000,"bytes_done":600}'
+  local fim='{"message_type":"status","seconds_elapsed":9,"total_files":10,"files_done":10,"total_bytes":1000,"bytes_done":1000}'
+  local saida
+  saida="$(printf '%s\n%s\n%s\n' "$scan" "$eta" "$fim" \
+    | QUIET=0 TIMESHIFT_CLOUD_PROGRESS_INTERVAL=1 SECONDS=0 timeshift_cloud_consume_progress)"
+  [[ "$saida" == *"scan em andamento"* ]]
+}
+
+@test "timeshift cloud: resumo acusa leitura completa e conta inalterados" {
+  local cheio='{"message_type":"summary","files_new":2920095,"files_changed":0,"files_unmodified":0,"data_added":4294967296,"total_bytes_processed":392159641190,"total_duration":4302}'
+  local incr='{"message_type":"summary","files_new":20,"files_changed":21,"files_unmodified":4394,"data_added":1,"total_bytes_processed":1,"total_duration":1}'
+  run timeshift_cloud_summary_line "$incr"
+  [[ "$output" == *"20 novo(s), 21 alterado(s), 4394 inalterado(s)"* ]]
+  timeshift_cloud_summary_full_read "$cheio"
+  ! timeshift_cloud_summary_full_read "$incr"
+  QUIET=0 run timeshift_cloud_consume_progress <<<"$cheio"
+  [[ "$output" == *"Leitura completa"* ]]
+  QUIET=0 run timeshift_cloud_consume_progress <<<"$incr"
+  [[ "$output" != *"Leitura completa"* ]]
+}
+
+@test "timeshift cloud: carimbos periódicos vencem com folga e 0 desliga" {
+  local s="$BATS_TEST_TMPDIR/st/check"
+  timeshift_stamp_due "$s" 30 1000000
+  timeshift_stamp_write "$s" 1000000
+  ! timeshift_stamp_due "$s" 30 $(( 1000000 + 29 * 86400 ))
+  timeshift_stamp_due "$s" 30 $(( 1000000 + 30 * 86400 - 14400 ))
+  ! timeshift_stamp_due "$s" 0 $(( 1000000 + 400 * 86400 ))
+  run timeshift_stamp_age "$s" $(( 1000000 + 90061 ))
+  [ "$output" = "90061" ]
+  run timeshift_cloud_human_age 90061
+  [ "$output" = "1d1h" ]
+}
+
+# `**/X/**` custava 9x mais que `X` num incremental (68 s contra 10 s em 254 mil
+# arquivos) e excluía o mesmo conteúdo. Negações e curingas no meio ficam.
+@test "timeshift cloud: exclusões **/X viram a forma relativa rápida" {
+  local in="$BATS_TEST_TMPDIR/in" out="$BATS_TEST_TMPDIR/out"
+  printf '%s\n' '# comentário' '**/.cache/**' '**/var/cache/**' '**/node_modules' \
+    '!**/keep/**' '**/foo*/**' '/abs/**' '*.tmp' '**/Code Cache/**' > "$in"
+  run timeshift_restic_fast_excludes "$in" "$out"
+  [ "$status" -eq 0 ]
+  [ "$output" = "4" ]
+  [ "$(cat "$out")" = "$(printf '%s\n' '# comentário' '.cache' 'var/cache' 'node_modules' \
+    '!**/keep/**' '**/foo*/**' '/abs/**' '*.tmp' 'Code Cache')" ]
 }

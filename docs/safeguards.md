@@ -60,21 +60,62 @@ repositório Restic criptografado via rclone.
 
 `HOMELAB_BACKUP=1` replica o mesmo snapshot Timeshift (`@` + `@home`) num
 repositório Restic de um servidor da rede local, via SFTP. Roda logo depois do
-backup em nuvem e usa o mesmo núcleo: montagem read-only do top-level Btrfs,
-exclusões, retenção (`HOMELAB_BACKUP_KEEP`, padrão 7) e cooldown
-(`HOMELAB_BACKUP_COOLDOWN_DAYS`, padrão 1 dia).
+backup em nuvem e usa o mesmo núcleo: montagem read-only, exclusões, retenção e
+cooldown (`HOMELAB_BACKUP_COOLDOWN_DAYS`, padrão 1 dia).
 
+- **Caminho fixo.** `@` e `@home` do snapshot são montados sempre em
+  `/run/full-upgrade-timeshift-homelab/@` e `/@home`. O restic só pula um
+  arquivo inalterado quando ele está no mesmo caminho do envio anterior; com o
+  nome do snapshot no caminho, todo envio relia o disco inteiro (365 GiB, 71 min
+  para subir 4 GiB). O primeiro envio depois da mudança de caminho ainda é uma
+  leitura completa, e o resumo avisa quando isso acontece.
+- **Exclusões rápidas.** Padrões `**/X/**` e `**/X` vão ao restic como `X`,
+  que exclui o mesmo conteúdo em qualquer profundidade e custa uma fração do
+  casamento de `**`: num incremental de 3M arquivos, 45 min caíram para 87 s.
+  Negações e padrões com curinga no meio seguem como estão.
+- **Cooldown** conta do início do envio, com 4h de folga: um run diário no mesmo
+  horário não pula por minutos.
+- **Retenção:** as `HOMELAB_BACKUP_KEEP` últimas versões, mais diárias, semanais
+  e mensais (`HOMELAB_BACKUP_KEEP_DAILY/WEEKLY/MONTHLY`). O `forget` roda em todo
+  envio; o `prune`, a cada `HOMELAB_BACKUP_PRUNE_DAYS`.
+- **Verificação:** `restic check --read-data-subset` a cada
+  `HOMELAB_BACKUP_CHECK_DAYS`, pelo cliente (a senha não precisa morar no
+  servidor). Repositório com erro vira `todo`.
 - O restic roda como root para ler os snapshots; o `ssh` do SFTP roda como o
   seu usuário (`runuser`), com a sua chave, `~/.ssh/config` e `known_hosts`.
-  A chave precisa funcionar sem agent (`ssh -o BatchMode=yes HOST true`).
-- Servidor desligado ou fora da rede vira `warn` e o envio fica para o
-  próximo run. Repositório inexistente vira `todo` com o comando `restic init`.
-- Inicialize o repositório uma vez e guarde a senha fora da máquina:
+  A chave precisa funcionar sem agent (`sftp -b /dev/null HOST`).
+- Servidor desligado ou fora da rede vira `warn` e o envio fica para o próximo
+  run; passado `HOMELAB_BACKUP_STALE_DAYS` sem envio, vira `todo`. O motivo
+  traz a idade do último envio. Repositório inexistente, senha errada e SSH
+  recusado viram `todo` com a causa; o exit 3 do restic (arquivos ilegíveis)
+  vira `warn` sem reenviar tudo.
 
-  ```bash
-  RESTIC_PASSWORD_FILE=~/.config/full-upgrade/restic-homelab-password \
-    restic -r sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift init
+### Servidor
+
+Recomendações para o lado do servidor, que o full-upgrade não gerencia:
+
+- **Chave só-SFTP.** Use uma chave dedicada ao backup, restrita no
+  `authorized_keys` do servidor, e um alias próprio no `~/.ssh/config`:
+
+  ```text
+  restrict,from="192.168.15.0/24",command="internal-sftp" ssh-ed25519 AAAA... backup
   ```
+
+  Shell, port forward e agent ficam recusados. O teste de alcance do step usa o
+  próprio SFTP, então funciona com essa restrição.
+- **Snapshots read-only** do diretório do repositório (btrbk, snapper). O
+  cliente apaga packs via SFTP no `prune`, e um cliente comprometido poderia
+  apagar tudo; o snapshot no servidor é a cópia que ele não alcança.
+- **Cópia fora de casa.** O repositório já é criptografado: o servidor pode
+  copiar os arquivos para a nuvem (`rclone sync` de um snapshot read-only)
+  sem conhecer a senha.
+
+Inicialize o repositório uma vez e guarde a senha fora da máquina:
+
+```bash
+RESTIC_PASSWORD_FILE=~/.config/full-upgrade/restic-homelab-password \
+  restic -r sftp:homelab-backup:/srv/nas/backups/meu-host-timeshift init
+```
 
 ## Plugins clonados (Zsh, DMS, OBS)
 
