@@ -3,8 +3,8 @@
 #
 # Por que não usar o do apt/da imagem do runner: o ubuntu-24.04 traz a versão
 # 0.9.0, enquanto o Arch (ambiente de desenvolvimento deste projeto) já está na
-# 0.11.0. As duas discordam — 0.10 e 0.11 acrescentaram checagens e mudaram
-# severidades —, então código aprovado localmente quebrava no CI (e vice-versa).
+# 0.12.0. As duas discordam — 0.10, 0.11 e 0.12 acrescentaram checagens e
+# mudaram severidades —, então código aprovado localmente quebrava no CI (e vice-versa).
 # Pinar aqui é o mesmo remédio que o scripts/install-bats.sh aplica ao bats: o
 # portão do CI roda exatamente a versão do desenvolvimento.
 # (Atenção: nenhuma linha de comentário pode começar com a palavra-chave de
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${SHELLCHECK_VERSION:-0.11.0}"
+VERSION="${SHELLCHECK_VERSION:-0.12.0}"
 DEST="${SHELLCHECK_INSTALL_DIR:-${ROOT}/.ci/shellcheck}"
 WORK="${ROOT}/.ci/shellcheck-src"
 ARCHIVE="${ROOT}/.ci/shellcheck-v${VERSION}.tar.xz"

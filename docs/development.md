@@ -114,7 +114,7 @@ Convenções que já custaram bugs reais:
 | `release.yml` | Valida, gera o standalone, atesta a proveniência, publica a release e o pacote AUR. |
 
 Todas as actions são fixadas por SHA e atualizadas pelo Dependabot. O kcov é
-compilado de um commit fixado (o v43 perde os traces com o bash 5.3), com o
+compilado do SHA da tag v44 (o v43 perde os traces com o bash 5.3), com o
 patch de `scripts/kcov-bash-quote-state.patch`.
 
 ## Ícones
