@@ -84,6 +84,11 @@ EOF
   go() { printf '\tpath\tcommand-line-arguments\n\tmod\tlocal\t(devel)\n'; }
   run go_tool_module fake
   [ "$status" -eq 1 ]
+  # Compilado num clone git: pseudo-versão + vcs=git; `go install @latest` não
+  # reproduz esse binário (o ipsw resolvia para a v0.1.0 e falhava).
+  go() { printf '\tpath\tgithub.com/blacktop/ipsw/cmd/ipsw\n\tmod\tgithub.com/blacktop/ipsw\tv0.0.0-prerelease.0.20261106012927-b2c156960c79\n\tbuild\tvcs=git\n\tbuild\tvcs.revision=b2c156960c79\n'; }
+  run go_tool_module fake
+  [ "$status" -eq 1 ]
   [ "$(_manual_apps_kind muse-bin-1.4.2-R4684.1)" = covered ]
 }
 

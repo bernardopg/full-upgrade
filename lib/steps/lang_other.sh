@@ -9,13 +9,18 @@
 # diretório eles nunca eram atualizados. Cada módulo é reinstalado no mesmo
 # diretório onde foi achado. Binário de `go build` local (path
 # command-line-arguments ou mod "(devel)") ou de módulo privado não tem @latest
-# e é ignorado.
+# e é ignorado. Binário compilado dentro de um clone git (ou baixado de uma
+# release feita assim) também: tem `build vcs=git`, que o `go install mod@ver`
+# pelo proxy nunca grava. Um `ipsw` desses (pseudo-versão do clone, go.mod com
+# `replace`) fazia o `@latest` resolver para a v0.1.0 de 2019 e falhar em todo
+# run; quem atualiza esse binário é o clone, não o step.
 go_tool_module() {
   local info module modver
   info="$(go version -m "$1" 2>/dev/null)" || return 1
   module="$(awk '$1=="path"{print $2; exit}' <<<"$info")"
   modver="$(awk '$1=="mod"{print $3; exit}' <<<"$info")"
   [[ -n "$module" && "${module%%/*}" == *.* && -n "$modver" && "$modver" != "(devel)" ]] || return 1
+  awk '$1=="build" && $2 ~ /^vcs=/{f=1} END{exit !f}' <<<"$info" && return 1
   printf '%s' "$module"
 }
 
