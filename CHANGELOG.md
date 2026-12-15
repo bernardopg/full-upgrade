@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.10.0] - 2026-12-15
 ### Corrigido
 
 - **Backup Timeshift relia o disco inteiro a cada envio.** O caminho enviado
