@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- `Atualizar ferramentas Go` falhava em todo run com um binário compilado num
+  clone git (como o `ipsw`): o `go install mod@latest` resolvia para uma tag
+  antiga e esbarrava nos `replace` do `go.mod`. Binários com `build vcs=git`,
+  que o `go install` pelo proxy nunca grava, ficam com o clone.
 
 ## [4.10.0] - 2026-12-15
 ### Corrigido

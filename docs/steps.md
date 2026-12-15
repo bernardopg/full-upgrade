@@ -71,7 +71,7 @@ dentro de `packages`.
 | JavaScript | npm (prefixo ativo, `~/.npm-global` e o do Node em uso), globais npm e pnpm, corepack, Bun e Deno (pulados quando vêm do pacman). |
 | Python | pip `--user`, pipx, uv, Python gerenciado pelo uv e Poetry. Ferramenta uv presa por restrição do receipt vira `todo`. |
 | Rust | `rustup`, `cargo-install-update`, auditoria com `cargo-audit` e remediação opcional de CVEs (`AUTO_FIX_RUST_CVES`). |
-| Outras linguagens | Go (só reinstala o que mudou), .NET, Ruby gems, ghcup, Arduino CLI e ferramentas do mise (dentro do intervalo do config). |
+| Outras linguagens | Go (só reinstala o que mudou; binário compilado num clone git fica com o clone), .NET, Ruby gems, ghcup, Arduino CLI e ferramentas do mise (dentro do intervalo do config). |
 | Shell, editor e IDE | Oh My Zsh, plugins Zsh (customizados e clones git avulsos, como `~/.local/share/zsh-defer`), Neovim Lazy/Mason (download quebrado no registro vira `warn` com a versão instalada mantida), `hyprpm`, extensões VSCode/Cursor/Codium e cache do tldr. |
 | IA | Claude Code (CLI e plugins), Codex (plugins), Copilot, opencode, kilo, mimo, pi, Ollama, Hermes, TokenSave, T3 Code (app desktop e serviço), droid, Kiro, grok, kimchi, muse, qodo, ori, pool, agent skills e servidores MCP uvx. |
 | Apps manuais | Programas fora de gerenciador com step dedicado: droid, Snyk CLI e GitKraken CLI (sha256 conferido), OWASP ZAP (core e add-ons), vite-plus, Herdr, cloudflared, CLIProxyAPI (sha256, troca atômica e rollback do serviço). `Doctor: apps manuais` aponta o que ainda não tem step. |
