@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.10.1] - 2026-12-15
 ### Corrigido
 
 - `Atualizar ferramentas Go` falhava em todo run com um binário compilado num
