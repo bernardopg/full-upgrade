@@ -60,15 +60,25 @@ TIMESHIFT_CLOUD_COOLDOWN_DAYS=7
 # Mesmo snapshot (@ + @home), para um repositório Restic num servidor da rede
 # local via SFTP. O host do repositório pode ser um alias do ~/.ssh/config; o
 # ssh roda como o seu usuário (chave e known_hosts seus), o restic como root.
+# Use uma chave só-SFTP (restrict,command="internal-sftp"): ver docs/safeguards.md.
 # Inicialize uma vez: RESTIC_PASSWORD_FILE=<arquivo> restic -r <repo> init
 HOMELAB_BACKUP=0
-HOMELAB_BACKUP_REPOSITORY=""   # ex.: "sftp:homelab-lan:/srv/nas/backups/meu-host-timeshift"
+HOMELAB_BACKUP_REPOSITORY=""   # ex.: "sftp:homelab-backup:/srv/nas/backups/meu-host-timeshift"
 HOMELAB_BACKUP_PASSWORD_FILE="$HOME/.config/full-upgrade/restic-homelab-password"
 HOMELAB_BACKUP_EXCLUDE_FILE="$HOME/.config/full-upgrade/restic-timeshift-excludes"
 HOMELAB_BACKUP_KEEP=7          # versões mantidas no servidor
-# Na LAN o envio incremental leva minutos: 1 dia entre envios. 0 = todo run.
+# Envio incremental (só o que mudou) desde o caminho fixo: 1 dia entre envios.
+# 0 = todo run.
 # Carimbo: ~/.local/state/full-upgrade/homelab-backup-last-ok (apague p/ forçar).
 HOMELAB_BACKUP_COOLDOWN_DAYS=1
+HOMELAB_BACKUP_KEEP_DAILY=7    # retenção por calendário, somada às últimas (0 desliga)
+HOMELAB_BACKUP_KEEP_WEEKLY=4
+HOMELAB_BACKUP_KEEP_MONTHLY=6
+HOMELAB_BACKUP_PRUNE_DAYS=7    # o forget roda em todo envio; o prune, a cada N dias
+HOMELAB_BACKUP_CHECK_DAYS=30   # restic check pelo cliente; 0 desliga
+HOMELAB_BACKUP_CHECK_SUBSET="5%"
+HOMELAB_BACKUP_STALE_DAYS=7    # sem envio há N dias, o aviso vira pendência
+HOMELAB_BACKUP_PROGRESS_INTERVAL=60
 
 # ── Backup de configs críticas / Critical config backup ─────────────────────────
 # Arquiva configs essenciais de /etc em tar.zst antes das mutações, com rotação.

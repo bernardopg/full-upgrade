@@ -37,7 +37,7 @@ _tui() { timeout 240 python3 -I "$PTY" "$CFG" "$@"; }
 @test "tui pty: filtro por seção e edição de texto do backup no homelab" {
   run _tui 2 / '[Backup homelab]' '\r' j '\r' 'sftp:nas:/srv/b\r' s '\r' '\x1b' q
   [ "$status" -eq 0 ]
-  [[ "$output" == *"(6 itens)"* ]]
+  [[ "$output" == *"(14 itens)"* ]]
   grep -qx 'HOMELAB_BACKUP_REPOSITORY="sftp:nas:/srv/b"' "$CFG"
 }
 

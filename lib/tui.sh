@@ -78,11 +78,19 @@ TIMESHIFT_CLOUD_KEEP|int||[Backup nuvem] Versões remotas mais recentes a manter
 TIMESHIFT_CLOUD_COOLDOWN_DAYS|int||[Backup nuvem] Dias mínimos entre envios (0 = todo run)
 TIMESHIFT_CLOUD_PROGRESS_INTERVAL|int||[Backup nuvem] Segundos entre linhas de progresso do envio
 HOMELAB_BACKUP|bool||[Backup homelab] Réplica do snapshot Timeshift num servidor da LAN (Restic via SFTP)
-HOMELAB_BACKUP_REPOSITORY|string||[Backup homelab] Repositório Restic (ex.: sftp:homelab-lan:/srv/nas/backups/pc-timeshift)
+HOMELAB_BACKUP_REPOSITORY|string||[Backup homelab] Repositório Restic (ex.: sftp:homelab-backup:/srv/nas/backups/pc-timeshift)
 HOMELAB_BACKUP_PASSWORD_FILE|path||[Backup homelab] Senha do Restic (perdê-la torna o backup irrecuperável)
 HOMELAB_BACKUP_EXCLUDE_FILE|path||[Backup homelab] Padrões Restic para omitir caches e artefatos
 HOMELAB_BACKUP_KEEP|int||[Backup homelab] Versões mantidas no servidor
 HOMELAB_BACKUP_COOLDOWN_DAYS|int||[Backup homelab] Dias mínimos entre envios (0 = todo run)
+HOMELAB_BACKUP_KEEP_DAILY|int||[Backup homelab] Versões diárias mantidas além das últimas (0 desliga)
+HOMELAB_BACKUP_KEEP_WEEKLY|int||[Backup homelab] Versões semanais mantidas (0 desliga)
+HOMELAB_BACKUP_KEEP_MONTHLY|int||[Backup homelab] Versões mensais mantidas (0 desliga)
+HOMELAB_BACKUP_PRUNE_DAYS|int||[Backup homelab] Dias entre prunes do repositório (0 = todo envio)
+HOMELAB_BACKUP_CHECK_DAYS|int||[Backup homelab] Dias entre verificações restic check (0 desliga)
+HOMELAB_BACKUP_CHECK_SUBSET|string||[Backup homelab] Fração dos dados lida por verificação (ex.: 5%)
+HOMELAB_BACKUP_STALE_DAYS|int||[Backup homelab] Dias sem envio até o aviso virar pendência (0 desliga)
+HOMELAB_BACKUP_PROGRESS_INTERVAL|int||[Backup homelab] Segundos entre linhas de progresso do envio
 MIRROR_TOOL|enum|auto,reflector,rate-mirrors,none|[Pacotes] Ferramenta de refresh de mirrors
 MIRROR_MAX_AGE_DAYS|int||[Pacotes] Pula refresh se a mirrorlist tem menos de N dias (0 = sempre)
 FULL_UPGRADE_AUR_IGNORE|list||[Pacotes] Pacotes AUR fora do upgrade (espaço ou vírgula)
