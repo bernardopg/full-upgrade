@@ -114,10 +114,10 @@ o OneDrive a partir de um snapshot read-only, sem pesar no PC.
 **Em andamento:** servidor com `homelab-timeshift-offsite` (diário 15:30):
 `rclone sync` de um snapshot read-only para `onedrive:homelab/archlinux-timeshift`,
 attic de 30 dias e `--max-delete 2000`; repositório `homelab` (`stack/nas/`).
-Primeira cópia (~160 GiB, 5 MiB/s de dia) iniciada em 2026-12-14 17:35. Fecha
-quando a primeira cópia terminar. O repositório antigo da nuvem
-(`onedrive:full-upgrade/timeshift`, 314 GiB, sem envio desde 2026-11-21) fica
-redundante; apagar é decisão do dono.
+Primeira cópia (152 GiB, 5 MiB/s de dia) iniciada em 2026-12-14 17:35; às
+21:05 estava em 59 GiB (39%). Fecha quando a primeira cópia terminar. O
+repositório antigo da nuvem (`onedrive:full-upgrade/timeshift`, 314 GiB, sem
+envio desde 2026-11-21) foi apagado em 2026-12-14 a pedido do dono.
 
 #### Y6 — 🟡 M ☑ Nenhum `restic check`
 

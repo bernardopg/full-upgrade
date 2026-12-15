@@ -72,7 +72,7 @@ Resumo
 | --- | --- |
 | **Cobre tudo** | 19 categorias: sistema, AUR, Flatpak, Docker, JS, Python, Rust, Go, IA, IDEs, shell, firmware, segurança. Também o que nenhum gerenciador atualiza: Proton-GE, AppImages, Nerd Fonts, binários baixados à mão. |
 | **Seguro** | Lock contra execução dupla, snapshot antes do upgrade, backup de `/etc`, timeout por step, `--dry-run` e `--mode doctor` sem mutação garantida. |
-| **Backup fora da máquina** | Réplica criptografada (Restic) do snapshot Timeshift na nuvem e num servidor da sua rede local, com retenção. |
+| **Backup fora da máquina** | Réplica criptografada (Restic) do snapshot Timeshift na nuvem e num servidor da sua rede local. Envio incremental de verdade (minutos, não horas), retenção por calendário e verificação periódica do repositório. |
 | **Diagnóstico** | 30 auditorias read-only: reboot pendente, units falhadas, journal, crashes, SMART, Btrfs, CVEs, firmware, MCP. |
 | **Resiliente** | Rede caída não vira falha. Problema permanente vira pendência com o comando de correção, nunca `fail` em todo run. |
 | **Rastreável** | Log humano e JSONL por run, relatório Markdown, histórico com tendência e `--json` para automação. |
