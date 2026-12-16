@@ -131,7 +131,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `CLIPROXYAPI_RESTART_SERVICE` | `1` | Reinicia o serviço de usuário depois do update; se ele não volta ativo, o binário anterior é restaurado. `0` só troca o binário. |
 | `CLIPROXYAPI_SERVICE` | `cliproxyapi.service` | Unit `systemctl --user` do CLIProxyAPI. |
 | `T3CODE_CHANNEL` | `auto` | Canal do T3 Code: `auto` segue o das versões instaladas (qualquer nightly instalada = `nightly`); `nightly`, `stable` ou `preview` fixam. Vale para o app desktop e para o `t3 update` do serviço. |
-| `T3CODE_SERVICE_RESTART` | `auto` | Reinício do serviço no update. `auto` só reinicia sem agentes ativos (`app-t3code-agents.slice` vazia) e fora do próprio T3; senão a versão nova é baixada e fica um `todo` com `t3 service restart`. `always` reinicia mesmo com agentes; `never` nunca reinicia. Com o full-upgrade rodando dentro do T3, nunca reinicia. |
+| `T3CODE_SERVICE_RESTART` | `auto` | Reinício do serviço no update. `auto` só reinicia sem agentes ativos (`app-t3code-agents.slice` vazia) e fora do próprio T3; senão a versão nova é baixada e entra no próximo start do serviço (o step fecha `ok` com a nota; `t3 service restart` aplica na hora). `always` reinicia mesmo com agentes; `never` nunca reinicia. Com o full-upgrade rodando dentro do T3, nunca reinicia. |
 | `T3CODE_DESKTOP_REBUILD` | `1` | Com o `t3code-bin` instalado numa nightly (pacote local, fora do AUR), reconstrói o pacote com a receita do AUR apontada para a nightly mais nova e instala com `pacman -U`. `0` só deixa um `todo`. |
 | `T3CODE_SERVICE_HOME` | `~/.t3` | T3 home do serviço em segundo plano (`runtime/service-state.json`). |
 | `T3CODE_BIN` | vazio | CLI `t3`; vazio procura `$T3CODE_SERVICE_HOME/bin/t3` e depois o `PATH`. |
@@ -163,7 +163,8 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `SECURE_BOOT_STRICT` | `0` | `1` faz o `--audit` classificar Secure Boot desligado como severidade média; `0` deixa informativo. |
 | `FWUPD_HSI_MIN` | `2` | Avisa se o nível HSI ficar abaixo. `1` ou `0` silencia máquina já avaliada. |
 | `FWUPD_RUNTIME_ACCEPT` | vazio | Falhas de runtime do HSI (sufixo `!`) aceitas nesta máquina, pelo ID do fwupd (`fwupdmgr security --json`): `Uefi.SecureBoot`, `Kernel.Lockdown`, `Kernel.Swap`… O aviso só some se todas as falhas atuais estiverem na lista; uma falha nova volta a avisar. Requer `jq`. |
-| `ARCH_AUDIT_UNFIXED_POLICY` | `warn` | `warn` avisa sempre que há CVE sem versão corrigida no tracker. `new` avisa só na primeira vez que um par pacote+CVEs aparece (estado em `~/.cache/system-upgrade/arch-audit-unfixed-seen.txt`). CVE já corrigível nos repos avisa nos dois modos. |
+| `ARCH_AUDIT_UNFIXED_POLICY` | `new` | `warn` avisa sempre que há CVE sem versão corrigida no tracker. `new` avisa só na primeira vez que um par pacote+CVEs aparece (estado em `~/.cache/system-upgrade/arch-audit-unfixed-seen.txt`). CVE já corrigível nos repos avisa nos dois modos. |
+| `KNOWN_FINDINGS_POLICY` | `new` | Achados sem ação local avisam só no primeiro run em que aparecem; depois o step fecha `ok` com uma nota. `always` avisa em todo run. Veja [Achados externos](doctor.md#achados-externos-avisam-uma-vez). |
 | `STALE_SERVICES_IGNORE` | vazio | Units (globs) fora da auditoria de libs antigas e do `--restart-services`. |
 | `COREDUMP_IGNORE_EXE` | vazio | Executáveis (globs) cujos crashes recorrentes são esperados. Também silencia a linha "dumped core" no Doctor de journal, que mostra o nome cortado em 15 caracteres. |
 

@@ -88,11 +88,17 @@ LUA
   local -a failed=()
   mapfile -t failed < <(awk -F'\t' '$1 == "MASON_FAIL" { print $2 }' <<<"$out")
   if (( rc == 0 )); then
+    known_findings_filter mason-download "" >/dev/null
     log "  Mason.nvim: registros e ferramentas instaladas atualizados."
     return 0
   fi
   if (( rc == 3 )); then
     log "  Mason: download indisponível para ${failed[*]} (URL do registro upstream ou rede); versão instalada mantida."
+    # A mesma URL quebrada no registro falha em todo run até o upstream
+    # corrigir: avisa uma vez por pacote+URL.
+    local keys
+    keys="$(awk -F'\t' '$1 == "MASON_FAIL" { url = ""; if (match($3, /"[^"]+"/)) url = substr($3, RSTART + 1, RLENGTH - 2); print $2 "|" url }' <<<"$out")"
+    known_findings_all_reported mason-download "$keys" && return 0
     STEP_REASON="Mason: download falhou para ${failed[*]}; versão anterior mantida"
     return "$RC_WARN"
   fi

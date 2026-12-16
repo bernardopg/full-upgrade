@@ -3,6 +3,38 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Adicionado
+
+- Achados sem ação local avisam só no primeiro run em que aparecem
+  (`KNOWN_FINDINGS_POLICY=new`, padrão). CVE em binário upstream, URL quebrada
+  no registro do Mason, plugin do KiCad com versão nova, assinatura nova no
+  journal, crash recorrente de app de terceiro e nível HSI do fwupd entram
+  numa lista por escopo em `~/.cache/system-upgrade/known-findings/`; nos runs
+  seguintes o step fecha `ok` com uma nota, e um achado novo volta a avisar.
+  `ARCH_AUDIT_UNFIXED_POLICY` passou a ter `new` como padrão.
+
+### Alterado
+
+- Units que o full-upgrade nunca reinicia (sessão gráfica, rede, containers)
+  com libs antigas viram nota em `Doctor: serviços com libs antigas` e em
+  `Reiniciar serviços com libs antigas`, em vez de `todo`: elas carregam as
+  libs novas no próximo reboot/logout, sem ação a tomar no meio do run.
+- `Atualizar T3 Code (app e serviço)` com reinício adiado de propósito (run
+  dentro do T3, agentes ativos, `T3CODE_SERVICE_RESTART=never`) fecha `ok` com
+  uma nota: a versão baixada entra no próximo start do serviço.
+
+### Corrigido
+
+- `Doctor: units systemd falhadas` deixava em `todo` um job avulso de
+  `systemd-run --user` que saiu com erro (um `cargo check` que não compilou
+  ficou 33 h listado). Esses `.service` transitórios agora são informativos,
+  como os scopes e as units de autostart.
+- `Doctor: journal erros críticos` dava `warn` para os `stat urb: status -71`
+  de um HD USB re-enumerado pelo hook `35-systemd-udev-reload` durante o
+  upgrade. Erros de URB de uma porta que desconectou no mesmo run são o rastro
+  da desconexão; sem a desconexão, continuam avisando.
+- O `btd_adv_monitor_power_down() Unexpected NULL` que o bluez loga quando o
+  step de restart reinicia o `bluetooth.service` entrou no filtro de ruído.
 
 ## [4.10.1] - 2026-12-15
 ### Corrigido

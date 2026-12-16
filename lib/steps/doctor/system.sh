@@ -269,12 +269,18 @@ doctor_failed_systemd_units() {
   # fechado/KILLado — artefato do generator, não um serviço quebrado. Separamos
   # essas das units --user reais: se só restarem app-autostart, vira nota
   # informativa (✔) em vez de TODO.
+  #
+  # O mesmo vale para um .service transitório de `systemd-run --user` (a
+  # descrição padrão começa com "[systemd-run]"): é um comando avulso, e o
+  # failed só guarda o exit code dele (um `cargo check` que não compilou ficou
+  # 33 h como TODO). Não há unit persistente para consertar.
   local _usr_real="" _usr_autostart=""
   if [[ $failed_user == *[![:space:]]* ]]; then
     while IFS= read -r _line; do
       [[ $_line != *[![:space:]]* ]] && continue
       if [[ "$_line" =~ ^[[:space:]]*app-.*@autostart\.service[[:space:]] ]] ||
-         [[ "$_line" =~ ^[[:space:]]*[^[:space:]]+\.scope[[:space:]] ]]; then
+         [[ "$_line" =~ ^[[:space:]]*[^[:space:]]+\.scope[[:space:]] ]] ||
+         [[ "$_line" =~ ^[[:space:]]*[^[:space:]]+\.service[[:space:]]+[^[:space:]]+[[:space:]]+failed[[:space:]]+failed[[:space:]]+\[systemd-run\] ]]; then
         _usr_autostart+="${_line}"$'\n'
       else
         _usr_real+="${_line}"$'\n'
@@ -291,7 +297,7 @@ doctor_failed_systemd_units() {
   if [[ $_usr_autostart == *[![:space:]]* ]]; then
     local _auto_cnt
     _auto_cnt="$(printf '%s' "$_usr_autostart" | grep -c '[^[:space:]]' || true)"
-    log "  ${_auto_cnt} unit(s) gerada(s) para app de sessão em estado failed (autostart/scope transitório — app encerrado, não é serviço persistente quebrado):"
+    log "  ${_auto_cnt} unit(s) gerada(s) para app de sessão em estado failed (autostart, scope ou job systemd-run transitório — não é serviço persistente quebrado; limpe com systemctl --user reset-failed):"
     printf '%s' "$_usr_autostart" | sed '/^[[:space:]]*$/d' | log_stream
   fi
   if [[ -z "${_usr_real}${_usr_autostart}" ]] && [[ "$user_scope" != "available" ]]; then
@@ -400,11 +406,48 @@ journal_battery_warning_self_healed() {
 }
 
 
-# Erro de unit já resolvido sozinho (o serviço voltou a subir depois).
+# Puro: porta USB ("3-3", "3-9.2") de um erro de URB/protocolo que o kernel
+# emite quando o dispositivo some no meio de uma transferência: EPROTO (-71),
+# ENODEV (-19) ou ESHUTDOWN (-108). Sem saída se a linha não é desse tipo.
+journal_usb_unplug_error_port() {
+  local l="$1"
+  l="${l#"${l%%[![:space:]]*}"}"
+  l="$(sed -E 's/^[0-9]+[[:space:]]+//' <<<"$l")"
+  [[ "$l" =~ ^usb\ ([0-9]+-[0-9.]+):\ .*(-71|-19|-108)([^0-9]|$) ]] || return 1
+  printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
+# Erro de URB numa porta cujo dispositivo desconectou na mesma janela: é o
+# rastro da desconexão, não falha de transferência. No run de 2026-12-15 o
+# hook 35-systemd-udev-reload (upgrade do udisks2) re-enumerou um HD UAS e os
+# "stat urb: status -71" do instante da queda viraram warn. Sem a linha
+# "USB disconnect" da mesma porta, o erro continua não classificado.
+journal_usb_unplug_artifact() {
+  local port kernel
+  port="$(journal_usb_unplug_error_port "$1")" || return 1
+  has journalctl || return 1
+  local -a since=()
+  [[ -n "${RUN_START_ISO:-}" ]] && since=(--since "$RUN_START_ISO")
+  kernel="$(journalctl -q -k -b "${since[@]}" --no-pager -o cat 2>/dev/null || true)"
+  grep -qF -- "usb ${port}: USB disconnect" <<<"$kernel"
+}
+
+# Puro: chave estável de uma assinatura agrupada do journal para a lista de
+# achados conhecidos: sem a contagem do `uniq -c` e com números trocados por N
+# (PID, thread, endereço mudam a cada ocorrência).
+journal_signature_key() {
+  local l="$1"
+  l="${l#"${l%%[![:space:]]*}"}"
+  sed -E 's/^[0-9]+[[:space:]]+//; s/[0-9]+/N/g' <<<"$l"
+}
+
+# Erro já resolvido sozinho (o serviço voltou a subir depois) ou rastro de um
+# dispositivo USB que desconectou durante o run.
 journal_exec_self_healed() {
   journal_full_upgrade_tray_exec_self_healed "$1" ||
     journal_dmail_exec_self_healed "$1" ||
-    journal_battery_warning_self_healed "$1"
+    journal_battery_warning_self_healed "$1" ||
+    journal_usb_unplug_artifact "$1"
 }
 
 journal_effective_signature_class() {
@@ -463,6 +506,7 @@ bluetoothd.*connect error
 bluetoothd.*Profile.*not registered
 bluetoothd.*Connect to.*(HFP|HFP/HF).*failed
 bluetoothd.*Getting .* SDP failed
+bluetoothd.*btd_adv_monitor_power_down\(\) Unexpected NULL btd_adv_monitor_manager
 profile\.c.*Unable to get Hands-Free
 profile\.c.*Voice gateway SDP
 Device is already marked as connected
@@ -647,19 +691,29 @@ doctor_journal_errors() {
     fi
   fi
 
-  local _all_benign=1 _class
+  local _all_benign=1 _class _actionable=0 _unknown_keys=""
   while IFS= read -r _g; do
     [[ $_g == *[![:space:]]* ]] || continue
     _class="$(journal_effective_signature_class "$_g")"
-    if [[ "$_class" != "benign" ]]; then
-      _all_benign=0
-      break
-    fi
+    case "$_class" in
+      benign) ;;
+      actionable) _all_benign=0; _actionable=1 ;;
+      *) _all_benign=0; _unknown_keys+="$(journal_signature_key "$_g")"$'\n' ;;
+    esac
   done <<< "$severity_grouped"
 
   if (( _all_benign )); then
     log "  Todas as assinaturas remanescentes são ruído conhecido/benigno de sessão, Bluetooth/áudio ou USB serial — informativo."
     STEP_REASON="journal: ${severity_count} erro(s) benigno(s) conhecido(s) (${severity_unique} assinatura(s))"
+    return 0
+  fi
+
+  # Assinatura não classificada (bug de app, driver) avisa no primeiro run em
+  # que aparece e entra na lista do escopo journal, que só cresce: a ausência
+  # num run não prova que sumiu. Erro acionável (I/O de disco, segfault,
+  # falha de autenticação) avisa sempre.
+  if (( ! _actionable )) && known_findings_all_reported journal "$_unknown_keys" merge; then
+    STEP_REASON="journal: ${severity_count} ocorrência(s) de assinatura(s) já reportada(s)"
     return 0
   fi
 
@@ -793,6 +847,16 @@ doctor_recurrent_coredumps() {
 
   if [[ -z "$hot" ]]; then
     log "  Nenhum programa com crash recorrente ativo."
+    return 0
+  fi
+
+  # Crash de app de terceiro é bug do app: avisa no primeiro run em que o
+  # programa vira recorrente e entra na lista do escopo coredump (só cresce).
+  local hot_names
+  hot_names="$(sed 's/ ([0-9]*x)//g; s/, /\n/g' <<<"$hot")"
+  if known_findings_all_reported coredump "$hot_names" merge; then
+    log "  Crash recorrente ativo, já reportado: ${hot}"
+    STEP_REASON="crash recorrente já reportado: ${hot}"
     return 0
   fi
 
@@ -1021,6 +1085,29 @@ _checkservices_readonly() {
 }
 
 
+# Separa da lista ($@) as units que o full-upgrade nunca reinicia (sessão,
+# rede, containers: service_restart_is_session_critical). Elas só carregam as
+# libs novas no próximo reboot/logout, e não há ação a tomar no meio do run:
+# viram nota, não todo. As demais ficam em STALE_RESTARTABLE.
+stale_services_drop_reboot_only() {
+  local dm="" svc
+  local -a reboot_only=()
+  STALE_RESTARTABLE=()
+  has systemctl && dm="$(systemctl show display-manager.service --property Names --value 2>/dev/null || true)"
+  for svc in "$@"; do
+    [[ -n "$svc" ]] || continue
+    if service_restart_is_session_critical "$svc" "$dm"; then
+      reboot_only+=("$svc")
+    else
+      STALE_RESTARTABLE+=("$svc")
+    fi
+  done
+  if (( ${#reboot_only[@]} > 0 )); then
+    log "  Libs novas carregam no próximo reboot/logout (units de sessão/rede/containers não são reiniciadas no run): ${reboot_only[*]}"
+  fi
+  return 0
+}
+
 doctor_stale_services() {
   # Detectar serviços usando bibliotecas antigas (após update sem reboot/restart)
   local status=0
@@ -1048,6 +1135,9 @@ doctor_stale_services() {
     if (( ${#svc_ignored[@]} > 0 )); then
       log "  Ignorado(s) por STALE_SERVICES_IGNORE (libs antigas até reboot/logout, por decisão do usuário): ${svc_ignored[*]}"
     fi
+    local -a STALE_RESTARTABLE=()
+    stale_services_drop_reboot_only "${svc_list[@]}"
+    svc_list=("${STALE_RESTARTABLE[@]}")
     local svc_count="${#svc_list[@]}"
     local kstat
     # O modo batch imprime "NEEDRESTART-KSTA: 3" (dois-pontos, não "="): com -F'='
@@ -1096,8 +1186,11 @@ doctor_stale_services() {
     if (( ${#_ignored_services[@]} > 0 )); then
       log "  Ignorado(s) por STALE_SERVICES_IGNORE (libs antigas até reboot/logout, por decisão do usuário): ${_ignored_services[*]}"
     fi
+    local -a STALE_RESTARTABLE=()
+    stale_services_drop_reboot_only "${_kept_services[@]}"
+    _kept_services=("${STALE_RESTARTABLE[@]}")
     if (( ${#_kept_services[@]} == 0 )); then
-      log "  checkservices: nenhum serviço com bibliotecas antigas (após ignores de config)."
+      log "  checkservices: nenhum serviço reiniciável com bibliotecas antigas (após ignores de config e units que só carregam no reboot)."
       return 0
     fi
     local svc_count="${#_kept_services[@]}"
@@ -1181,14 +1274,16 @@ restart_stale_services() {
     fi
   done
 
+  # Units protegidas só carregam as libs novas no próximo reboot/logout: é o
+  # caminho normal de uma atualização, sem ação a tomar agora. Viram nota.
   if (( ${#protected_services[@]} > 0 )); then
     log "  Proteção de sessão/rede: ${#protected_services[@]} unit(s) crítica(s) NÃO será(ão) reiniciada(s): ${protected_services[*]}"
-    log "  Faça logout completo ou reinicie a máquina para carregar as bibliotecas dessas units com segurança."
+    log "  As bibliotecas novas dessas units carregam no próximo logout/reboot."
   fi
   if (( ${#restart_cmds[@]} == 0 )); then
     if (( ${#protected_services[@]} > 0 )); then
       STEP_REASON="$(protected_units_reason "${protected_services[@]}")"
-      return "$RC_TODO"
+      return 0
     fi
     log "  Nenhum serviço systemd reiniciável detectado por checkservices."
     return 0
@@ -1236,7 +1331,7 @@ restart_stale_services() {
   done
   if (( ${#protected_services[@]} > 0 )); then
     STEP_REASON="$(protected_units_reason "${protected_services[@]}")"
-    (( all_ok )) && return "$RC_TODO"
+    (( all_ok )) && return 0
   fi
   (( all_ok )) && return 0
   # Sem motivo, o resumo mostrava só "⚠" sem dizer qual unit falhou.

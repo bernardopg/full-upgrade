@@ -948,6 +948,89 @@ service_restart_is_session_critical() {
   return 1
 }
 
+# ── Achados externos: avisa só na primeira vez ──────────────────────────────────
+# Parte dos warn/todo/fail de um run não tem ação local: CVE numa crate
+# vendorizada no binário oficial do rustup, URL quebrada no registro do Mason,
+# crash de um app de terceiro, assinatura nova no journal. Reportar o mesmo
+# achado em todo run treina o usuário a ignorar o resumo e esconde o achado
+# novo no meio dos velhos. Cada step que detecta esse tipo de achado passa as
+# chaves atuais por known_findings_filter: as chaves inéditas voltam para o
+# step avisar, e todas ficam gravadas na lista do escopo
+# ($LOG_DIR/known-findings/<escopo>.tsv, ou KNOWN_FINDINGS_DIR; linhas
+# "chave<TAB>epoch da 1ª vez"). Nos runs seguintes o step fecha ok com uma
+# nota. Uma chave nova (advisory novo, outro pacote, outra URL) volta a avisar.
+#
+# Modo replace (padrão): a lista guarda só as chaves atuais, então um achado
+# que sumiu e voltou avisa de novo (regressão). Modo merge: a lista só cresce,
+# para detectores que enxergam uma janela (journal do run, coredumps
+# recentes), em que a ausência num run não prova que o problema acabou.
+#
+# KNOWN_FINDINGS_POLICY=always devolve todas as chaves sem gravar nada (avisa
+# em todo run). Para voltar a ser avisado de um escopo, apague o arquivo.
+known_findings_file() {
+  printf '%s/%s.tsv' "${KNOWN_FINDINGS_DIR:-${LOG_DIR:-$HOME/.cache/system-upgrade}/known-findings}" "$1"
+}
+
+# Puro: chaves de $1 (atuais, uma por linha) ausentes da 1ª coluna de $2
+# (conteúdo do arquivo do escopo). Sem repetição, na ordem de $1.
+known_findings_new_keys() {
+  awk -F'\t' '
+    NR == FNR { if ($1 != "") s[$1] = 1; next }
+    $0 != "" && !($0 in s) && !(d[$0]++)
+  ' <(printf '%s\n' "$2") <(printf '%s\n' "$1")
+}
+
+# Puro: novo conteúdo do arquivo do escopo. $1=replace|merge $2=chaves atuais
+# $3=conteúdo antigo $4=epoch de agora. Preserva a data da 1ª vez.
+known_findings_merge() {
+  local mode="$1" cur="$2" old="$3" now="$4"
+  awk -F'\t' -v mode="$mode" -v now="$now" '
+    NR == FNR { if ($1 != "") { ts[$1] = ($2 ~ /^[0-9]+$/ ? $2 : now); ord[++n] = $1 } next }
+    $0 != "" && !($0 in out) { out[$0] = ($0 in ts ? ts[$0] : now); keep[++m] = $0 }
+    END {
+      if (mode == "merge")
+        for (i = 1; i <= n; i++) if (!(ord[i] in out)) { out[ord[i]] = ts[ord[i]]; keep[++m] = ord[i] }
+      for (i = 1; i <= m; i++) print keep[i] "\t" out[keep[i]]
+    }
+  ' <(printf '%s\n' "$3") <(printf '%s\n' "$2") | sort
+}
+
+# known_findings_filter <escopo> <chaves atuais> [replace|merge]
+# Imprime as chaves ainda não reportadas e grava a lista do escopo. Falha ao
+# gravar não esconde nada: a lista antiga fica, e o próximo run avisa de novo.
+known_findings_filter() {
+  local scope="$1" cur="$2" mode="${3:-replace}" file old="" fresh
+  cur="$(printf '%s\n' "$cur" | tr -d '\t' | sed '/^[[:space:]]*$/d' | sort -u)"
+  if [[ "${KNOWN_FINDINGS_POLICY:-new}" == always ]]; then
+    [[ -n "$cur" ]] && printf '%s\n' "$cur"
+    return 0
+  fi
+  file="$(known_findings_file "$scope")"
+  [[ -r "$file" ]] && old="$(<"$file")"
+  fresh="$(known_findings_new_keys "$cur" "$old")"
+  if mkdir -p -- "${file%/*}" 2>/dev/null &&
+    known_findings_merge "$mode" "$cur" "$old" "$(date +%s)" >"${file}.tmp" 2>/dev/null; then
+    mv -f -- "${file}.tmp" "$file" 2>/dev/null || rm -f -- "${file}.tmp"
+  else
+    rm -f -- "${file}.tmp" 2>/dev/null
+  fi
+  [[ -n "$fresh" ]] && printf '%s\n' "$fresh"
+  return 0
+}
+
+# Conveniência para os steps: rc 0 quando há chaves e nenhuma é inédita (o
+# step fecha ok, com uma nota no log); rc 1 quando alguma é nova ou não há
+# chave nenhuma (o step avisa, como antes: na dúvida, avisa). As chaves novas
+# ficam em KNOWN_FINDINGS_FRESH para o step listar só elas.
+known_findings_all_reported() {
+  local scope="$1" keys="$2" mode="${3:-replace}" n
+  KNOWN_FINDINGS_FRESH="$(known_findings_filter "$scope" "$keys" "$mode")"
+  [[ -n "$keys" && -z "$KNOWN_FINDINGS_FRESH" ]] || return 1
+  n="$(grep -c '[^[:space:]]' <<<"$keys" || true)"
+  log "  ${n} achado(s) já reportado(s) em run anterior; dependem de correção externa, sem ação local (lista: $(known_findings_file "$scope"))."
+  return 0
+}
+
 # Units que o usuário saciou explicitamente da auditoria de libs antigas via
 # STALE_SERVICES_IGNORE (config; globs permitidos, ex. '*.service'). Caso de uso
 # canônico: NetworkManager.service num upgrade rodado por SSH — reiniciar derruba
@@ -988,7 +1071,7 @@ coredump_exe_is_ignored() {
 # também o rodapé "Reboot recomendado: …" do resumo (ver step_todo).
 protected_units_reason() {
   (( $# > 0 )) || return 1
-  printf '%d unit(s) crítica(s) com bibliotecas antigas: %s' "$#" "$*"
+  printf '%d unit(s) crítica(s) com libs novas no próximo reboot/logout: %s' "$#" "$*"
 }
 
 # Lê a saída crua do `cargo audit bin` em stdin e emite, um por linha, o
@@ -1037,6 +1120,31 @@ parse_cargo_risk_ids() {
       }
     }
   ' | sort
+  # kcov-excl-stop
+}
+
+# Chaves dos achados de `cargo audit bin`, uma por linha: "<bin>|<crate>@<versão>|<ID>"
+# (ou o tipo do aviso quando o bloco não tem ID, como yanked) e
+# "<bin>|relatório incompleto" para binário sem dados do cargo auditable. Alimenta
+# known_findings_filter: o mesmo achado só avisa no primeiro run.
+parse_cargo_audit_findings() {
+  awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    function flush() {
+      if (crate != "") pend[++np] = crate "@" ver "|" (id != "" ? id : (warn != "" ? warn : "advisory"))
+      crate = ""; ver = ""; id = ""; warn = ""
+    }
+    $1 == "Crate:" { flush(); crate = $2; next }
+    $1 == "Version:" { ver = $2; next }
+    $1 == "Warning:" { warn = $2; next }
+    $1 == "ID:" { id = $2; next }
+    /was not built with .cargo auditable./ { b = $2; sub(/^.*\//, "", b); print b "|relatório incompleto"; next }
+    / found in / {
+      flush(); bin = $NF; sub(/^.*\//, "", bin)
+      for (i = 1; i <= np; i++) print bin "|" pend[i]
+      np = 0
+    }
+  ' | sort -u
   # kcov-excl-stop
 }
 

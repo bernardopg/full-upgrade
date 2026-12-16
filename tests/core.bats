@@ -791,7 +791,7 @@ setup() {
 @test "protected_units_reason: conta e NOMEIA as units que ficaram de fora" {
   run protected_units_reason NetworkManager.service greetd.service
   [ "$status" -eq 0 ]
-  [ "$output" = "2 unit(s) crítica(s) com bibliotecas antigas: NetworkManager.service greetd.service" ]
+  [ "$output" = "2 unit(s) crítica(s) com libs novas no próximo reboot/logout: NetworkManager.service greetd.service" ]
 }
 
 @test "protected_units_reason: sem units não produz motivo" {
