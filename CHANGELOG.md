@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.11.0] - 2026-12-16
 ### Adicionado
 
 - Achados sem ação local avisam só no primeiro run em que aparecem
