@@ -142,7 +142,8 @@ _stub_fwupd_hsi1() {
 
   run restart_stale_services
 
-  [ "$status" -eq "$RC_TODO" ]
+  # Unit protegida só carrega as libs no próximo reboot: nota, não todo.
+  [ "$status" -eq 0 ]
   [[ "$output" == *"greetd.service"*"NÃO"* || "$output" == *"NÃO"*"greetd.service"* ]]
   grep -q 'systemctl restart postgresql.service' "$calls"
   ! grep -q 'systemctl restart greetd.service' "$calls"
@@ -352,6 +353,41 @@ _stub_fwupd_hsi1() {
   has() { [[ "$1" == systemctl ]]; }
   systemctl() { printf 'exit-code\n'; }
   run journal_effective_signature_class '1 Failed to start Battery Low Warning Check.'
+  [ "$output" = "unknown" ]
+}
+
+@test "journal_usb_unplug_error_port: extrai a porta de erros de URB -71/-19" {
+  run journal_usb_unplug_error_port '1 usb 3-3: stat urb: status -71'
+  [ "$status" -eq 0 ] && [ "$output" = "3-3" ]
+  run journal_usb_unplug_error_port '2 usb 3-9.2: 3:1: usb_set_interface failed (-19)'
+  [ "$status" -eq 0 ] && [ "$output" = "3-9.2" ]
+  run journal_usb_unplug_error_port '1 usb 3-9.2: cannot submit urb (err = -19)'
+  [ "$output" = "3-9.2" ]
+}
+
+@test "journal_usb_unplug_error_port: ignora outros erros USB e códigos" {
+  run journal_usb_unplug_error_port '1089 usb 3-9-port2: Cannot enable. Maybe the USB cable is bad?'
+  [ "$status" -ne 0 ]
+  run journal_usb_unplug_error_port '1 usb 3-3: stat urb: status -710'
+  [ "$status" -ne 0 ]
+  run journal_usb_unplug_error_port '1 kernel: Buffer I/O error on dev sda'
+  [ "$status" -ne 0 ]
+}
+
+@test "journal_effective_signature_class: -71 de porta que desconectou no run vira benigno" {
+  has() { [[ "$1" == journalctl ]]; }
+  journalctl() { printf 'usb 3-3: USB disconnect, device number 2\nusb 3-3: stat urb: status -71\n'; }
+  RUN_START_ISO="2026-12-15T19:45:52-03:00"
+  run journal_effective_signature_class '1 usb 3-3: stat urb: status -71'
+  [ "$output" = "benign" ]
+  run journal_effective_signature_class '1 usb 3-3: cmd cmplt err -71'
+  [ "$output" = "benign" ]
+}
+
+@test "journal_effective_signature_class: -71 sem desconexão da porta permanece unknown" {
+  has() { [[ "$1" == journalctl ]]; }
+  journalctl() { printf 'usb 3-30: USB disconnect, device number 2\nusb 3-3: stat urb: status -71\n'; }
+  run journal_effective_signature_class '1 usb 3-3: stat urb: status -71'
   [ "$output" = "unknown" ]
 }
 
@@ -907,4 +943,11 @@ _FWUPD_JSON='{"SecurityAttributes":[
   run doctor_fwupd_security
   [ "$status" -eq "$RC_WARN" ]
   [[ "$output" == *"org.fwupd.hsi.Kernel.Swap"* ]]
+}
+
+@test "journal noise: btd_adv_monitor_power_down do bluez no restart é filtrado" {
+  run journal_filter_known_noise '2026-12-15T20:02:11-03:00 archlinux bluetoothd[2159976]: src/adv_monitor.c:btd_adv_monitor_power_down() Unexpected NULL btd_adv_monitor_manager object upon power down'
+  [[ "$output" != *adv_monitor* ]]
+  run journal_filter_known_noise '2026-12-15T20:02:11-03:00 archlinux bluetoothd[1]: src/adapter.c:adapter_start() some new failure'
+  [[ "$output" == *adapter_start* ]]
 }

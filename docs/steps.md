@@ -128,7 +128,8 @@ mesmo canal (`T3CODE_CHANNEL`, por padrão o das versões já instaladas):
   então com `T3CODE_SERVICE_RESTART=auto` o step só passa `--yes` quando a
   `app-t3code-agents.slice` está vazia e o próprio full-upgrade não roda dentro
   do T3. Caso contrário a versão nova é baixada e validada, o serviço continua
-  na atual e o step fecha em `todo` com `t3 service restart`.
+  na atual até o próximo start, e o step fecha `ok` com uma nota
+  (`t3 service restart` aplica na hora).
 
 O app aberto continua na versão que carregou até ser reaberto.
 

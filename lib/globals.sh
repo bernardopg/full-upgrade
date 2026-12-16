@@ -185,6 +185,7 @@ STEP_REASON=""                  # motivo opcional p/ warn/todo/fail (gravado no 
 STEP_DEADLINE=0                  # $SECONDS-limite do step em execução (0 = sem limite); ver step_time_left
 TOTAL_START=$SECONDS
 TOTAL_STEPS=0                    # NOVO: total efetivo (p/ barra de progresso)
+KNOWN_FINDINGS_FRESH=""          # chaves inéditas da última known_findings_all_reported
 REBOOT_RECOMMENDATION=""         # rodapé de resumo quando Doctor detectar reboot
 
 # ── Portão de conectividade dos steps com tag `network` ─────────────────────

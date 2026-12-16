@@ -76,6 +76,17 @@ fwupd_runtime_issues_unaccepted() {
 }
 
 
+# Puro: chaves do estado de segurança do fwupd para a lista de achados
+# conhecidos: o nível HSI (com o sufixo !), os atributos ✘ e as falhas de
+# runtime não aceitas ($2, uma por linha; "?" quando desconhecidas).
+fwupd_finding_keys() {
+  local output="$1" unaccepted="$2"
+  grep -oiE 'HSI:[0-9]+!?' <<<"$output" | head -n1
+  fwupd_security_failed_attrs "$output"
+  [[ -n "$unaccepted" && "$unaccepted" != "?" ]] && sed 's/^/runtime: /' <<<"$unaccepted"
+  return 0
+}
+
 doctor_fwupd_security() {
   if ! has fwupdmgr; then
     log "  fwupdmgr não instalado."
@@ -120,6 +131,9 @@ doctor_fwupd_security() {
       unaccepted="?"
     fi
     if [[ -n "$unaccepted" ]]; then
+      # Postura de firmware/plataforma não muda de um run para o outro: o
+      # mesmo conjunto de falhas avisa uma vez (lista do escopo fwupd).
+      known_findings_all_reported fwupd "$(fwupd_finding_keys "$output" "$unaccepted")" && return 0
       STEP_REASON="fwupd: segurança de runtime requer revisão (HSI com !)"
       [[ "$unaccepted" != "?" ]] &&
         log "  Falhas de runtime fora de FWUPD_RUNTIME_ACCEPT: $(paste -sd' ' - <<<"$unaccepted")"
@@ -139,8 +153,9 @@ doctor_fwupd_security() {
         log "  fwupd security: HSI:1 limitado apenas por Locked MTD sem suporte/dados no fwupd 2.1.7; postura de firmware inalterada."
         return 0
       fi
-      STEP_REASON="nível HSI baixo (HSI:${hsi_level} de 4)"
       log "  fwupd security: nível HSI:${hsi_level} abaixo do mínimo configurado (FWUPD_HSI_MIN=${hsi_min})."
+      known_findings_all_reported fwupd "$(fwupd_finding_keys "$output" "")" && return 0
+      STEP_REASON="nível HSI baixo (HSI:${hsi_level} de 4)"
       return "$RC_WARN"
     fi
     log "  fwupd security: HSI:${hsi_level} de 4 (aceito com FWUPD_HSI_MIN=${hsi_min}). Marcadores ✘ em sub-itens são normais."

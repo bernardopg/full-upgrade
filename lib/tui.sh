@@ -140,7 +140,8 @@ BOOT_TIME_WARN_S|int||[Doctor] Alerta se o boot exceder N segundos
 BOOT_LOADER_WARN_S|int||[Doctor] Alerta se o menu do bootloader exceder N segundos
 FWUPD_HSI_MIN|int||[Doctor] Avisa se o nível HSI do fwupd ficar abaixo (0 desliga)
 FWUPD_RUNTIME_ACCEPT|list||[Doctor] Falhas de runtime do HSI aceitas por ID (ex.: Uefi.SecureBoot Kernel.Swap)
-ARCH_AUDIT_UNFIXED_POLICY|enum|warn,new|[Doctor] CVE sem correção: warn = sempre avisa; new = só as novas
+ARCH_AUDIT_UNFIXED_POLICY|enum|new,warn|[Doctor] CVE sem correção: new = só as novas; warn = sempre avisa
+KNOWN_FINDINGS_POLICY|enum|new,always|Achado sem ação local: new = avisa só na 1ª vez; always = todo run
 STALE_SERVICES_IGNORE|list||[Doctor] Units (globs) fora da auditoria de libs antigas
 COREDUMP_IGNORE_EXE|list||[Doctor] Executáveis (globs) com crashes esperados
 SECURE_BOOT_STRICT|bool||[Doctor] --audit classifica Secure Boot off como severidade média

@@ -53,7 +53,8 @@ export FU_CONFIG_DIR FU_CONFIG_FILE
 : "${BOOT_LOADER_WARN_S:=10}"       # alerta se o segmento loader (menu GRUB/sd-boot) exceder N segundos
 : "${FWUPD_HSI_MIN:=2}"            # alerta se o nível HSI do fwupd ficar abaixo disso (0 desliga)
 : "${FWUPD_RUNTIME_ACCEPT:=}"      # falhas de runtime do HSI (IDs fwupd, ex.: Uefi.SecureBoot) aceitas nesta máquina
-: "${ARCH_AUDIT_UNFIXED_POLICY:=warn}" # warn = sempre avisa CVE sem correção; new = só as ainda não reportadas
+: "${ARCH_AUDIT_UNFIXED_POLICY:=new}" # new = só avisa CVE sem correção ainda não reportada; warn = sempre
+: "${KNOWN_FINDINGS_POLICY:=new}"   # new = achado externo (sem ação local) avisa só na 1ª vez; always = todo run
 : "${DOCKER_INFO_TIMEOUT_S:=5}"     # timeout curto para detectar daemon Docker inacessível
 : "${DOCKER_PULL_JOBS:=4}"          # pulls Docker simultâneos no step de imagens (1 = em série)
 : "${CLAUDE_PLUGIN_PREFILTER:=1}"   # 1 = só chama `claude plugin update` nos plugins cuja versão/sha mudou no marketplace
@@ -199,6 +200,7 @@ BOOT_LOADER_WARN_S
 FWUPD_HSI_MIN
 FWUPD_RUNTIME_ACCEPT
 ARCH_AUDIT_UNFIXED_POLICY
+KNOWN_FINDINGS_POLICY
 NETWORK_GATE
 NETWORK_GATE_HOST
 NETWORK_GATE_WAIT_S
@@ -479,7 +481,7 @@ load_config() {
   export HOMELAB_BACKUP_KEEP_DAILY HOMELAB_BACKUP_KEEP_WEEKLY HOMELAB_BACKUP_KEEP_MONTHLY HOMELAB_BACKUP_PRUNE_DAYS HOMELAB_BACKUP_CHECK_DAYS HOMELAB_BACKUP_CHECK_SUBSET HOMELAB_BACKUP_STALE_DAYS HOMELAB_BACKUP_PROGRESS_INTERVAL
   export BACKUP_CONFIGS BACKUP_KEEP BACKUP_PATHS
   export BTRFS_DEVICE_STATS_ACK_SHA256
-  export BTRFS_SCRUB_MAX_DAYS BOOT_TIME_WARN_S FWUPD_HSI_MIN FWUPD_RUNTIME_ACCEPT ARCH_AUDIT_UNFIXED_POLICY DOCKER_INFO_TIMEOUT_S ORPHAN_CLEANUP_MAX_ROUNDS COREDUMP_KEEP_DAYS CODEX_TMP_KEEP_DAYS
+  export BTRFS_SCRUB_MAX_DAYS BOOT_TIME_WARN_S FWUPD_HSI_MIN FWUPD_RUNTIME_ACCEPT ARCH_AUDIT_UNFIXED_POLICY KNOWN_FINDINGS_POLICY DOCKER_INFO_TIMEOUT_S ORPHAN_CLEANUP_MAX_ROUNDS COREDUMP_KEEP_DAYS CODEX_TMP_KEEP_DAYS
   export AUTO_FIX_RUST_CVES RUST_CVE_REBUILD_TTL_D AUTO_BTRFS_SCRUB AUTO_FIX_FINAL_PENDING AUTO_FIX_PIP_DEPS AUTO_FIX_CODEX_MCP AUTO_MERGE_PACNEW AUTO_RECREATE_STALE_CONTAINERS SECURE_BOOT_STRICT REPORT_ON_FINISH IDE_EXT_CLIS NOTIFY_ON_FINISH OLLAMA_SELF_UPDATE MCP_AUTO_UPDATE MCP_HUB_RENDER HEADROOM_MEMORY_SYNC AGENT_MEMORY_SYNC_BIN CLAUDE_ENV_DIR
   export TRAY_CHECK_INTERVAL_M TRAY_TERMINAL TRAY_NOTIFICATIONS TRAY_BADGE TRAY_ICON_COLOR
   export AUR_HELPER PRIV_CMD
@@ -606,8 +608,11 @@ FWUPD_HSI_MIN=2
 # fwupd (`fwupdmgr security --json`), ex.: "Uefi.SecureBoot Kernel.Lockdown".
 # Só silencia se todas as falhas atuais estiverem aqui; uma nova volta a avisar.
 FWUPD_RUNTIME_ACCEPT=""
-# warn = avisa sempre CVE sem versão corrigida no tracker; new = só as novas.
-ARCH_AUDIT_UNFIXED_POLICY=warn
+# new = só avisa CVE sem versão corrigida no tracker ainda não reportada; warn = sempre.
+ARCH_AUDIT_UNFIXED_POLICY=new
+# Achados sem ação local (CVE em binário upstream, URL quebrada no registro,
+# crash de app de terceiro): new = avisa só na 1ª vez; always = em todo run.
+KNOWN_FINDINGS_POLICY=new
 DOCKER_INFO_TIMEOUT_S=5
 # Pulls Docker simultâneos no step de imagens (1 = em série)
 DOCKER_PULL_JOBS=4
@@ -895,6 +900,7 @@ show_config() {
   _cfg_kv "FWUPD_HSI_MIN" "$FWUPD_HSI_MIN"
   _cfg_kv "FWUPD_RUNTIME_ACCEPT" "$FWUPD_RUNTIME_ACCEPT"
   _cfg_kv "ARCH_AUDIT_UNFIXED_POLICY" "$ARCH_AUDIT_UNFIXED_POLICY"
+  _cfg_kv "KNOWN_FINDINGS_POLICY" "$KNOWN_FINDINGS_POLICY"
   _cfg_kv "NETWORK_GATE" "${NETWORK_GATE:-1}"
   _cfg_kv "NETWORK_GATE_HOST" "${NETWORK_GATE_HOST:-archlinux.org}"
   _cfg_kv "NETWORK_GATE_WAIT_S" "${NETWORK_GATE_WAIT_S:-20}"

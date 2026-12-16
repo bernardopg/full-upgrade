@@ -409,8 +409,16 @@ _t3code_update_service() {
     log "  Serviço: ${before} → ${after}."
     return 0
   fi
-  if [[ "$state" == staged ]] || (( ! restart )); then
-    STEP_REASON="serviço T3 Code em ${before}; versão nova baixada, reinício adiado (${why:-reinício recusado}): rode 't3 service restart'"
+  # Reinício adiado de propósito (run dentro do T3, agentes ativos, política
+  # never): a versão baixada entra sozinha no próximo start do serviço (login,
+  # reboot ou 't3 service restart'). É o caminho normal, não pendência: nota.
+  if (( ! restart )); then
+    STEP_REASON="serviço T3 Code em ${before}; versão nova baixada, entra no próximo restart do serviço (${why})"
+    log "  ${STEP_REASON}; para aplicar agora: t3 service restart."
+    return 0
+  fi
+  if [[ "$state" == staged ]]; then
+    STEP_REASON="serviço T3 Code em ${before}; versão nova baixada, reinício recusado: rode 't3 service restart'"
     log "  ${STEP_REASON}."
     return "$RC_TODO"
   fi

@@ -117,7 +117,8 @@ BOOT_TIME_WARN_S=60      # alerta se o boot (systemd-analyze) exceder N segundos
 BOOT_LOADER_WARN_S=10    # alerta se o segmento loader (menu GRUB/sd-boot) exceder N segundos
 FWUPD_HSI_MIN=2          # alerta se o HSI do fwupd ficar abaixo disso; HSI vem do hardware/UEFI (0 desliga)
 FWUPD_RUNTIME_ACCEPT=""  # falhas de runtime (HSI com !) aceitas por ID fwupd, ex.: "Uefi.SecureBoot Kernel.Lockdown Kernel.Swap"
-ARCH_AUDIT_UNFIXED_POLICY=warn  # warn = sempre avisa CVE sem correção cadastrada; new = só as ainda não reportadas
+ARCH_AUDIT_UNFIXED_POLICY=new   # new = só avisa CVE sem correção cadastrada ainda não reportada; warn = sempre
+KNOWN_FINDINGS_POLICY=new       # new = achado sem ação local avisa só na 1ª vez; always = em todo run
 DOCKER_INFO_TIMEOUT_S=5  # timeout para detectar daemon Docker inacessível
 DOCKER_PULL_JOBS=4       # pulls Docker simultâneos no step de imagens (1 = em série)
 AI_CLI_VERSION_TIMEOUT_S=5  # teto por CLI no inventário Doctor: AI CLIs

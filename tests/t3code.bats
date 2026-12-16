@@ -535,13 +535,13 @@ exit 0'
   grep -q -- '--yes' "${BATS_TEST_TMPDIR}/t3-calls"
 }
 
-@test "serviço: agentes ativos adiam o reinício (sem --yes) e viram todo" {
+@test "serviço: agentes ativos adiam o reinício (sem --yes): nota, não todo" {
   _service 0.1.17-nightly.20261213.6171; _cli
   TASKS=12 T3_OUT="  Not a terminal, so the service keeps running its current version." \
     _t3code_update_service nightly || rc=$?
-  [ "${rc:-0}" -eq "$RC_TODO" ]
+  [ "${rc:-0}" -eq 0 ]
   [[ "$STEP_REASON" == *"12 processo(s) de agentes ativos"* ]]
-  [[ "$STEP_REASON" == *"t3 service restart"* ]]
+  [[ "$STEP_REASON" == *"próximo restart do serviço"* ]]
   ! grep -q -- '--yes' "${BATS_TEST_TMPDIR}/t3-calls"
 }
 
@@ -549,7 +549,7 @@ exit 0'
   _service 0.1.17-nightly.20261213.6171; _cli
   echo "0::/user.slice/user-1000.slice/user@1000.service/app.slice/t3code.service" > "$T3CODE_CGROUP_FILE"
   T3CODE_SERVICE_RESTART=always TASKS=0 T3_OUT="" _t3code_update_service nightly || rc=$?
-  [ "${rc:-0}" -eq "$RC_TODO" ]
+  [ "${rc:-0}" -eq 0 ]
   [[ "$STEP_REASON" == *"roda dentro do T3 Code"* ]]
   ! grep -q -- '--yes' "${BATS_TEST_TMPDIR}/t3-calls"
 }
@@ -558,7 +558,7 @@ exit 0'
   _service 0.1.17-nightly.20261213.6171; _cli
   T3CODE_SERVICE_RESTART=never TASKS=0 T3_OUT="Not a terminal, so the service keeps running its current version." \
     _t3code_update_service nightly || rc=$?
-  [ "${rc:-0}" -eq "$RC_TODO" ]
+  [ "${rc:-0}" -eq 0 ]
   [[ "$STEP_REASON" == *"T3CODE_SERVICE_RESTART=never"* ]]
 }
 

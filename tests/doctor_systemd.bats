@@ -124,6 +124,22 @@ _setup_failed_units() {
   [[ "$output" == *"Nenhuma unit de serviço real falhada"* ]]
 }
 
+@test "failed_units: job systemd-run (.service transitório) => rc 0 (informativo)" {
+  QUIET=0 LOG_FILE=/dev/null
+  _setup_failed_units "" 'wing-vector-check.service loaded failed failed [systemd-run] /usr/bin/bash -c "cargo check -p wing-core"'
+  run doctor_failed_systemd_units
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"wing-vector-check.service"* ]]
+  [[ "$output" == *"Nenhuma unit de serviço real falhada"* ]]
+}
+
+@test "failed_units: service com [systemd-run] fora da descrição segue TODO" {
+  QUIET=0 LOG_FILE=/dev/null
+  _setup_failed_units "" "nginx.service loaded failed failed nginx [systemd-run] wrapper"
+  run doctor_failed_systemd_units
+  [ "$status" -eq "$RC_TODO" ]
+}
+
 @test "failed_units: app-autostart + unit real => RC_TODO (a real prevalece)" {
   QUIET=0 LOG_FILE=/dev/null
   _setup_failed_units "" \

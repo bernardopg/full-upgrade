@@ -113,6 +113,13 @@ audit_cargo_bins() {
     log "  cargo audit: falha de rede transitória ao buscar advisory DB."
     return "$RC_WARN"
   fi
+  # Achados sem ação local (CVE em crate vendorizada, aviso yanked/unsound,
+  # binário sem dados do cargo auditable) só avisam no primeiro run em que
+  # aparecem; depois ficam na lista do escopo cargo-audit.
+  local findings _b
+  findings="$(printf '%s\n' "$output" | parse_cargo_audit_findings)"
+  for _b in "${big[@]}"; do findings+=$'\n'"${_b}|acima de 512 MiB"; done
+
   # Extrai os binários com vulnerabilidade: cargo-audit emite
   #   error: N vulnerabilities found in /home/user/.cargo/bin/<nome>
   local -a vuln_bins=()
@@ -129,9 +136,12 @@ audit_cargo_bins() {
       return "$RC_WARN"
     fi
     if (( ${#big[@]} > 0 )) || grep -qiE 'report will be incomplete|Warning:[[:space:]]+(unsound|unmaintained|yanked)' <<<"$output"; then
+      known_findings_all_reported cargo-audit "$findings" && return 0
+      [[ -n "$KNOWN_FINDINGS_FRESH" ]] && printf '%s\n' "$KNOWN_FINDINGS_FRESH" | sed 's/^/    novo: /' | log_stream
       STEP_REASON="auditoria cargo com cobertura parcial ou advisories informativos; consulte o log"
       return "$RC_WARN"
     fi
+    known_findings_filter cargo-audit "" >/dev/null
     log "  Sem achados de segurança em binários cargo do usuário."
     return 0
   fi
@@ -142,7 +152,6 @@ audit_cargo_bins() {
   # (toolchain via pacman). Só os demais são cargo-installed e atualizáveis
   # via 'cargo install-update -a'.
   local -a toolchain_bins=() cargo_bins=()
-  local _b
   for _b in "${vuln_bins[@]}"; do
     if [[ "$(classify_cargo_bin "$_b")" == "toolchain" ]]; then
       toolchain_bins+=("$_b")
@@ -168,6 +177,11 @@ audit_cargo_bins() {
     remediation "rustup self update && rustup update"
     remediation "sudo pacman -Syu rust rustup  # se gerenciados pelo pacman"
   fi
+  # update_cargo_bins já rodou antes: o que sobra aqui está na última versão
+  # publicada e só some com release novo do upstream (ou com o rebuild do
+  # step de auto-remediação). Avisa uma vez por achado.
+  known_findings_all_reported cargo-audit "$findings" && return 0
+  [[ -n "$KNOWN_FINDINGS_FRESH" ]] && printf '%s\n' "$KNOWN_FINDINGS_FRESH" | sed 's/^/    novo: /' | log_stream
   STEP_REASON="${vuln_count} binário(s) com achados de segurança (${#toolchain_bins[@]} toolchain, ${#cargo_bins[@]} cargo)"
   return "$RC_WARN"
 }
@@ -401,6 +415,21 @@ _rust_rebuild_crate() {
   return "$rc"
 }
 
+# Achados que persistem depois da remediação sem nenhuma ação local possível
+# (toolchain upstream, rebuild sem fix) avisam só no primeiro run: chaves
+# "<bin>|<ID>" dos binários dados, tiradas da última auditoria deste run.
+# rc 0 = todos já reportados (o step fecha ok).
+_rust_persist_all_reported() {
+  local f keys
+  f="$(_rust_cve_ids_file)"
+  [[ -r "$f" ]] || return 1
+  keys="$(awk -F'\t' 'NR == FNR { want[$0] = 1; next } ($1 in want) { n = split($2, a, ","); for (i = 1; i <= n; i++) print $1 "|" a[i] }' \
+    <(printf '%s\n' "$@") "$f")"
+  known_findings_all_reported rust-cve-autofix "$keys" && return 0
+  [[ -n "$KNOWN_FINDINGS_FRESH" ]] && printf '%s\n' "$KNOWN_FINDINGS_FRESH" | sed 's/^/    novo: /' | log_stream
+  return 1
+}
+
 # F7 — auto-remediação opcional de CVEs de toolchain/cargo.
 # O gate de config (AUTO_FIX_RUST_CVES) é aplicado em main.sh; aqui também é
 # defensivo. Mede CVEs antes, aplica `rustup self update && rustup update`
@@ -429,6 +458,7 @@ autofix_rust_cves() {
   local -a vuln=()
   mapfile -t vuln < <(printf '%s\n' "$before_list" | grep -v '^[[:space:]]*$')
   if (( ${#vuln[@]} == 0 )); then
+    known_findings_filter rust-cve-autofix "" >/dev/null
     log "  Sem CVEs corrigíveis em binários cargo."
     return 0
   fi
@@ -517,6 +547,7 @@ autofix_rust_cves() {
   log "  Binários com achados antes: ${#vuln[@]} → depois: ${#after[@]}."
   if (( ${#after[@]} == 0 )); then
     log "  ${C_GREEN}Todas as CVEs corrigíveis foram remediadas.${C_RESET}"
+    known_findings_filter rust-cve-autofix "" >/dev/null
     return 0
   fi
   # K3: classificar o que sobrou. rustup já foi atualizado acima, então CVEs
@@ -534,6 +565,7 @@ autofix_rust_cves() {
 
   if (( ${#after_cargo[@]} == 0 )); then
     log "  CVEs remanescentes restritas à toolchain (${after_toolchain[*]}): vivem em crates vendorizadas no binário rustup upstream, já na última versão — aguarda upstream; risco persiste."
+    _rust_persist_all_reported "${after[@]}" && return 0
     STEP_REASON="achados de segurança persistem na toolchain: ${after_toolchain[*]}"
     return "$RC_WARN"
   fi
@@ -605,10 +637,12 @@ autofix_rust_cves() {
     log "  Binários com achados após rebuild: ${#after[@]}."
     if (( ${#after[@]} == 0 )); then
       log "  ${C_GREEN}Todas as CVEs corrigíveis foram remediadas.${C_RESET}"
+      known_findings_filter rust-cve-autofix "" >/dev/null
       return 0
     fi
     if (( ${#after_cargo[@]} == 0 )); then
       log "  CVEs remanescentes restritas à toolchain (${after_toolchain[*]}): vivem em crates vendorizadas no binário rustup upstream, já na última versão — aguarda upstream; risco persiste."
+      _rust_persist_all_reported "${after[@]}" && return 0
       STEP_REASON="achados de segurança persistem na toolchain: ${after_toolchain[*]}"
       return "$RC_WARN"
     fi
@@ -631,6 +665,7 @@ autofix_rust_cves() {
     else
       log "  CVEs persistem após rebuild com resolução fresca (${after_cargo[*]}): sem versão corrigida compatível publicada — aguarda upstream; risco persiste."
     fi
+    _rust_persist_all_reported "${after[@]}" && return 0
     STEP_REASON="achados de segurança persistem: ${after[*]} (rebuild sem fix ou dispensado pelo memo)"
     return "$RC_WARN"
   fi

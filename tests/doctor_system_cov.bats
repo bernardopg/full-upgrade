@@ -117,6 +117,25 @@ _pacman_versions() {
   [ "$status" -eq 0 ]
 }
 
+@test "stale_services: só units de sessão/rede (reboot) => ok com nota" {
+  stub_privilege
+  stub_script checkservices "printf \"Found: 2\n'NetworkManager.service'\n'docker.service'\n\""
+  stub systemctl 0 ""
+  run doctor_stale_services
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"próximo reboot/logout"* ]]
+  [[ "$output" == *"NetworkManager.service"* && "$output" == *"docker.service"* ]]
+}
+
+@test "stale_services: unit reiniciável + unit de rede conta só a reiniciável" {
+  stub_privilege
+  stub_script needrestart 'printf "NEEDRESTART-SVC: sshd.service\nNEEDRESTART-SVC: NetworkManager.service\n"'
+  stub systemctl 0 ""
+  doctor_stale_services >/dev/null || status=$?
+  [ "${status:-0}" -eq "$RC_TODO" ]
+  [[ "$STEP_REASON" == "1 serviço(s) com bibliotecas antigas (needrestart)" ]]
+}
+
 @test "stale_services: checkservices com erro vira warn; sem ferramenta, ok" {
   stub_privilege
   stub checkservices 2
@@ -261,7 +280,8 @@ _checkservices_units() {
   esac'
   STALE_SERVICES_IGNORE="ignorado.service" RESTART_SERVICES=1 ASSUME_YES=1
   restart_stale_services >/dev/null || status=$?
-  [ "${status:-0}" -eq "$RC_TODO" ]
+  [ "${status:-0}" -eq 0 ]
+  [[ "$STEP_REASON" == *"NetworkManager.service"* ]]
   grep -q "^systemctl restart sshd.service" "$STUB_LOG"
   grep -q "^systemctl stop geoclue.service" "$STUB_LOG"
   ! grep -q "restart NetworkManager.service" "$STUB_LOG"
@@ -281,12 +301,12 @@ _checkservices_units() {
   [[ "$STEP_REASON" == "falha ao reiniciar: sshd.service"* ]]
 }
 
-@test "restart_stale_services: só units protegidas => TODO sem reiniciar nada" {
+@test "restart_stale_services: só units protegidas => ok (nota de reboot) sem reiniciar nada" {
   _checkservices_units NetworkManager.service
   stub systemctl 0 ""
   RESTART_SERVICES=1 ASSUME_YES=1
   restart_stale_services >/dev/null || status=$?
-  [ "${status:-0}" -eq "$RC_TODO" ]
+  [ "${status:-0}" -eq 0 ]
   ! grep -q "restart" "$STUB_LOG"
 }
 

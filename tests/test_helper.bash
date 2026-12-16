@@ -68,6 +68,11 @@ load_libs() {
   # Reafirma após globals.sh (que pode redefinir).
   LOG_FILE="/dev/null"
   QUIET=1
+  # A lista de achados já reportados (known_findings_*) fica no LOG_DIR real:
+  # sem isto um teste de journal/coredump gravaria nela e o mesmo teste mudaria
+  # de resultado no run seguinte (o achado "novo" viraria conhecido).
+  KNOWN_FINDINGS_DIR="${BATS_TEST_TMPDIR:-${TMPDIR:-/tmp}}/known-findings"
+  export KNOWN_FINDINGS_DIR
 }
 
 # Carregador específico para testes do healthcheck. Centraliza a ordem real de

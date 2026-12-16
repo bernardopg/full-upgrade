@@ -348,6 +348,8 @@ EOF
     "units saciadas da auditoria de libs antigas (needrestart/checkservices): sem TODO/reinício. Ex: STALE_SERVICES_IGNORE=\"NetworkManager.service\""
   usage_flag "COREDUMP_IGNORE_EXE" \
     "executáveis saciados do Doctor de crash recorrente (coredump): crash conhecido/esperado não vira TODO. Ex: COREDUMP_IGNORE_EXE=\"ffmpeg\""
+  usage_flag "KNOWN_FINDINGS_POLICY" \
+    "achado sem ação local (CVE em binário upstream, URL quebrada no registro, crash de app de terceiro, assinatura nova do journal): new = avisa só na 1ª vez e grava em ~/.cache/system-upgrade/known-findings/; always = avisa em todo run"
 
   printf '\n%sDica:%s full-upgrade --help config mostra como gerenciar tudo pelo TUI.\n' \
     "$C_BOLD" "$C_RESET"

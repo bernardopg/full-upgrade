@@ -1009,9 +1009,11 @@ check_kicad_plugins() {
   for f in "${fetched[@]}"; do
     [[ "$f" != - ]] && rm -f "$f"
   done
-  ((${#pending[@]} == 0)) && return 0
+  ((${#pending[@]} == 0)) && { known_findings_filter kicad-pcm "" >/dev/null; return 0; }
   printf '%s\n' "${pending[@]}" | log_stream
   remediation "KiCad > Gerenciador de Plugins e Conteúdo > Atualizações"
+  # Avisa uma vez por versão nova de cada pacote (chave id@versão).
+  known_findings_all_reported kicad-pcm "$(printf '%s\n' "${pending[@]}" | awk '{ print $1 "@" $NF }')" && return 0
   STEP_REASON="${#pending[@]} plugin(s) do KiCad com versão nova no PCM"
   return "$RC_TODO"
 }
