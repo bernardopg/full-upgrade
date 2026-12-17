@@ -115,6 +115,7 @@ Atualizar rkhunter (base e propriedades)|security|security,rkhunter,update,netwo
 Atualizar GitKraken CLI (gk)|tools|git,gk,update,network|mutating|180|gk,curl,unzip|update_gk|Atualiza o GitKraken CLI via releases do GitHub com verificação obrigatória de sha256.
 Atualizar grok (xAI CLI)|ai|ai,grok,update,network|mutating|300|grok|update_grok|Atualiza a CLI grok (xAI, self-download em ~/.grok) via update nativo com check prévio (grok update --check).
 Atualizar jcode|ai|ai,jcode,update,network|mutating|300|jcode,curl|update_jcode|Atualiza a CLI jcode (self-download em ~/.jcode) via update nativo após comparar com a release mais recente no GitHub.
+Atualizar goose|ai|ai,goose,update,network|mutating|300|curl|update_goose|Atualiza a CLI goose (binário solto em ~/.local/bin, baixado pelo download_cli.sh do projeto) via `goose update` com CONFIGURE=false, só quando a release estável do GitHub é mais nova que a local.
 Atualizar qodercli (Qoder)|ai|ai,qoder,update,network|mutating|300|qodercli|update_qodercli|Atualiza a CLI qodercli (Qoder, self-download em ~/.qoder) via update nativo com check prévio (qodercli update --check).
 Atualizar qoderwake|ai|ai,qoder,update,network|mutating|180|qoderwake|update_qoderwake|Atualiza o qoderwake (companheiro do Qoder, self-download em ~/.qoderwake) via update nativo com check prévio.
 Atualizar kimchi|ai|ai,kimchi,update,network|mutating|300|kimchi|update_kimchi|Atualiza a CLI kimchi (self-download) via 'kimchi update self' com dry-run prévio; não mexe em extensões do usuário.

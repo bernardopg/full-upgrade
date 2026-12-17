@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Adicionado
+
+- `Atualizar goose`: a CLI goose (binário solto em `~/.local/bin`) é
+  atualizada com `goose update` e `CONFIGURE=false`, só quando a release
+  estável do GitHub (`aaif-goose/goose`) é mais nova que a local; o script do
+  projeto baixa ~200 MB a cada chamada e confere a proveniência via Sigstore.
+
 ### Corrigido
 
 - `Checar atualização do full-upgrade` não aponta mais "atualização

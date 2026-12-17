@@ -565,6 +565,12 @@ run_all_steps() {
         step_skip "Atualizar jcode" "jcode não instalado"
     fi
 
+    if [[ -n "$(manual_bin_path goose "${HOME}/.local/bin/goose")" ]]; then
+        run_step "Atualizar goose" update_goose
+    else
+        step_skip "Atualizar goose" "goose não instalado"
+    fi
+
     if has qodercli; then
         run_step "Atualizar qodercli (Qoder)" update_qodercli
     else

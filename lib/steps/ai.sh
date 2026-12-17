@@ -1358,6 +1358,56 @@ update_jcode() {
 }
 
 
+# ── goose (AAIF, antes Block) ───────────────────────────────────────────────────
+# Binário solto (~/.local/bin/goose) baixado pelo download_cli.sh do projeto.
+# `goose update` reexecuta esse script; com CONFIGURE=false ele não abre o
+# `goose configure` interativo. Só chama o updater quando a release estável do
+# GitHub é mais nova que a local: o script baixa ~200 MB a cada chamada.
+GOOSE_GITHUB_REPO="aaif-goose/goose"
+
+# Puro: versão x.y.z da saída de `goose --version` (" 1.63.0").
+goose_parse_version() {
+  grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$1" | head -1
+}
+
+update_goose() {
+  local bin current latest out rc newver
+  bin="$(manual_bin_path goose "${HOME}/.local/bin/goose")"
+  [[ -n "$bin" ]] || { log "  goose não encontrado."; return 0; }
+  current="$(goose_parse_version "$("$bin" --version 2>/dev/null </dev/null)")"
+  if [[ -z "$current" ]]; then
+    STEP_REASON="goose: versão local ilegível; update não executado"
+    return "$RC_WARN"
+  fi
+  latest="$(run_network_cmd github_latest_release_version "$GOOSE_GITHUB_REPO" 2>/dev/null)"
+  if [[ -z "$latest" ]]; then
+    log "  Não foi possível consultar a última release do goose (rede/GitHub indisponível)."
+    STEP_REASON="goose: release mais recente indisponível"
+    return "$RC_WARN"
+  fi
+  if ! version_is_outdated "$current" "$latest"; then
+    log "  goose já está na versão mais recente (${current})."
+    return 0
+  fi
+  log "  Atualizando goose: ${current} → ${latest}…"
+  out="$(CONFIGURE=false GOOSE_BIN_DIR="$(dirname "$bin")" run_network_cmd "$bin" update </dev/null 2>&1)"
+  rc=$?
+  printf '%s\n' "$out" | log_stream
+  if (( rc != 0 )); then
+    STEP_REASON="goose: update falhou (rc=${rc})"
+    return "$RC_WARN"
+  fi
+  hash -r 2>/dev/null || true
+  newver="$(goose_parse_version "$("$bin" --version 2>/dev/null </dev/null)")"
+  if [[ -z "$newver" ]] || version_is_outdated "$newver" "$latest"; then
+    STEP_REASON="goose: update rodou mas a versão segue ${newver:-ilegível} (esperado ${latest})"
+    return "$RC_WARN"
+  fi
+  log "  goose atualizado para ${newver}."
+  return 0
+}
+
+
 # ── qodercli (Qoder) ────────────────────────────────────────────────────────────
 # CLI self-download em ~/.qoder/bin. `qodercli update --check` verifica; sem flag
 # aplica. Falha de rede → RC_WARN.
