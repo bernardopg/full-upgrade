@@ -967,25 +967,46 @@ kicad_pcm_config_dir() {
   return 0
 }
 
-# Puro: "id<TAB>versão<TAB>repo_id" dos pacotes instalados e não fixados.
+# Puro: "id<TAB>versão<TAB>repo_id<TAB>status" dos pacotes instalados e não
+# fixados. O status é o da versão instalada, lido dos metadados que o PCM guarda
+# junto; sem eles, "development" (aceita qualquer versão que não seja deprecated).
 kicad_pcm_installed() {
-  jq -r '.packages[] | select(.pinned != true) | [.package.identifier, .current_version, .repository_id] | @tsv' "$1" 2>/dev/null
+  jq -r '.packages[] | select(.pinned != true) | .current_version as $c
+    | [.package.identifier, $c, .repository_id,
+       (((.package.versions // []) | map(select(.version == $c)) | .[0].status) // "development")]
+    | @tsv' "$1" 2>/dev/null
 }
 
-# Puro: última versão não-deprecated de <id> ($2) num packages.json ($1).
+# Puro: última versão de <id> ($2) num packages.json ($1) que o próprio PCM
+# ofereceria como atualização (GetPackageUpdateVersion, kicad/pcm/pcm.cpp):
+#   - status no máximo tão instável quanto o da versão instalada ($3), na ordem
+#     stable < testing < development < deprecated. Com a instalada em stable, uma
+#     nightly (development) não aparece em Atualizações e não é pendência;
+#   - compatível com a versão do KiCad ($4, "10.0"; vazio pula o teste), comparando
+#     só major.minor com kicad_version/kicad_version_max;
+#   - sem lista de plataformas, ou com linux nela.
 kicad_pcm_latest() {
-  jq -r --arg id "$2" '.packages[] | select(.identifier == $id) | .versions[] | select(.status != "deprecated") | .version' "$1" 2>/dev/null | sort -V | tail -1
+  jq -r --arg id "$2" --arg st "${3:-development}" --arg kv "${4:-}" '
+    def rank: {"stable": 1, "testing": 2, "development": 3, "deprecated": 4}[.] // 0;
+    def mm($d): split(".") | map(tonumber? // 0) | (. + [$d, $d])[0:2];
+    ($st | rank) as $max
+    | .packages[] | select(.identifier == $id) | .versions[]
+    | select((.status | rank) as $r | $r > 0 and $r <= (if $max == 0 then 3 else $max end))
+    | select($kv == "" or (((.kicad_version // "0") | mm(0)) <= ($kv | mm(0))))
+    | select($kv == "" or .kicad_version_max == null or ((.kicad_version_max | mm(999)) >= ($kv | mm(0))))
+    | select(((.platforms // []) | length) == 0 or any(.platforms[]; . == "linux"))
+    | .version' "$1" 2>/dev/null | sort -V | tail -1
 }
 
 check_kicad_plugins() {
-  local cfg ver cache id cur repo url latest pkgs f
+  local cfg ver cache id cur repo st url latest pkgs f
   cfg="$(kicad_pcm_config_dir)"
   [[ -n "$cfg" ]] || { log "  Nenhum pacote do PCM do KiCad instalado."; return 0; }
   ver="$(basename "$cfg")"
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/kicad/${ver}/pcm"
   local -a pending=()
   local -A fetched=()
-  while IFS=$'\t' read -r id cur repo; do
+  while IFS=$'\t' read -r id cur repo st; do
     [[ -n "$id" ]] || continue
     if [[ -z "${fetched[$repo]:-}" ]]; then
       fetched[$repo]="-"
@@ -999,7 +1020,7 @@ check_kicad_plugins() {
       fi
     fi
     [[ "${fetched[$repo]}" == - ]] && continue
-    latest="$(kicad_pcm_latest "${fetched[$repo]}" "$id")"
+    latest="$(kicad_pcm_latest "${fetched[$repo]}" "$id" "$st" "$ver")"
     if [[ -n "$latest" ]] && version_is_outdated "$cur" "$latest"; then
       pending+=("${id} ${cur} → ${latest}")
     else

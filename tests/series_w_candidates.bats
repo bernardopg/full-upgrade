@@ -384,7 +384,7 @@ _kicad_setup() {
   mkdir -p "$cfg" "$cache/r1" "$cache/r2"
   cat >"$cfg/installed_packages.json" <<'JSON'
 {"packages":[
- {"current_version":"1.0","pinned":false,"repository_id":"r1","package":{"identifier":"a.plugin"}},
+ {"current_version":"1.0","pinned":false,"repository_id":"r1","package":{"identifier":"a.plugin","versions":[{"version":"1.0","status":"stable"}]}},
  {"current_version":"2.0","pinned":false,"repository_id":"r1","package":{"identifier":"b.plugin"}},
  {"current_version":"1.0","pinned":true,"repository_id":"r1","package":{"identifier":"c.fixo"}},
  {"current_version":"1.0","pinned":false,"repository_id":"r2","package":{"identifier":"d.fora"}}]}
@@ -402,9 +402,45 @@ JSON
 @test "kicad_pcm_installed e kicad_pcm_latest" {
   _kicad_setup
   run kicad_pcm_installed "$HOME/.config/kicad/10.0/installed_packages.json"
-  [ "$output" = "$(printf 'a.plugin\t1.0\tr1\nb.plugin\t2.0\tr1\nd.fora\t1.0\tr2')" ]
+  [ "$output" = "$(printf 'a.plugin\t1.0\tr1\tstable\nb.plugin\t2.0\tr1\tdevelopment\nd.fora\t1.0\tr2\tdevelopment')" ]
   run kicad_pcm_latest "$SRV/r1-packages.json" a.plugin
   [ "$output" = 1.2 ]
+}
+
+@test "kicad_pcm_latest: segue o PCM (status da instalada, versão do KiCad, plataforma)" {
+  local pk="$BATS_TEST_TMPDIR/pk.json"
+  cat >"$pk" <<'JSON'
+{"packages":[{"identifier":"j","versions":[
+ {"version":"2026.12.10","status":"stable","kicad_version":"7.0","kicad_version_max":"10.0"},
+ {"version":"2026.1217","status":"development","kicad_version":"7.0","kicad_version_max":"10.0"},
+ {"version":"2026.1201","status":"testing","kicad_version":"7.0"},
+ {"version":"2027.1","status":"stable","kicad_version":"11.0"},
+ {"version":"2027.2","status":"stable","kicad_version_max":"9.0"},
+ {"version":"2027.3","status":"stable","platforms":["windows"]},
+ {"version":"2027.4","status":"esquisito"}]}]}
+JSON
+  # Instalada stable: nightly/testing não são oferecidas; 11.0, max 9.0 e só-windows também não.
+  run kicad_pcm_latest "$pk" j stable 10.0
+  [ "$output" = 2026.12.10 ]
+  run kicad_pcm_latest "$pk" j testing 10.0
+  [ "$output" = 2026.1201 ]
+  run kicad_pcm_latest "$pk" j development 10.0
+  [ "$output" = 2026.1217 ]
+  # Sem versão do KiCad, só status e plataforma filtram.
+  run kicad_pcm_latest "$pk" j stable ""
+  [ "$output" = 2027.2 ]
+  # Status instalado desconhecido cai no comportamento antigo (tudo menos deprecated).
+  run kicad_pcm_latest "$pk" j "" 10.0
+  [ "$output" = 2026.1217 ]
+}
+
+@test "check_kicad_plugins: nightly com a instalada em stable não é pendência" {
+  _kicad_setup
+  fetch_network_text() { curl "$@"; }
+  sed -i 's/{"version":"1.2","status":"stable"}/{"version":"1.2","status":"development"}/' "$SRV/r1-packages.json"
+  run check_kicad_plugins
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"a.plugin: em dia (1.0)"* ]]
 }
 
 @test "check_kicad_plugins: sem PCM; versão nova vira TODO; repo fora do ar só avisa" {

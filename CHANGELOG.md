@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- `Checar plugins do KiCad (PCM)` só aponta a versão que o próprio PCM
+  ofereceria em Atualizações: status no máximo tão instável quanto o da versão
+  instalada (`stable < testing < development`), compatível com a versão do
+  KiCad e com Linux. Uma nightly (`development`) de um plugin instalado em
+  `stable`/`testing` deixou de virar `todo` sem nada para atualizar na GUI.
 
 ## [4.11.0] - 2026-12-16
 ### Adicionado
