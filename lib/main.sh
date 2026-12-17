@@ -90,6 +90,11 @@ run_all_steps() {
             run_step "Atualizar mirrors" refresh_mirrors
             capture_installed_pkgs "$PKG_SNAP_BEFORE"   # L3: estado pré-upgrade
             run_step "Atualizar pacotes do sistema e AUR" update_system_aur
+            if [[ -e "$DUX_QT_RUNTIME_LIB" ]]; then
+                run_step "Recompilar dux-qt-runtime após update do Qt" rebuild_dux_qt_runtime_after_qt
+            else
+                step_skip "Recompilar dux-qt-runtime após update do Qt" "dux-qt-runtime não instalado"
+            fi
         else
             for _s in \
             "Limpar lock stale do pacman" \
@@ -97,6 +102,7 @@ run_all_steps() {
             "Backup de configs críticas" \
             "Checar notícias do Arch Linux" \
             "Atualizar pacotes do sistema e AUR" \
+            "Recompilar dux-qt-runtime após update do Qt" \
             "Garantir Wireshark" \
             "Garantir Burp Suite" \
             "Reparar comandos locais conflitantes" \
@@ -113,6 +119,7 @@ run_all_steps() {
         "Backup de configs críticas" \
         "Checar notícias do Arch Linux" \
         "Atualizar pacotes do sistema e AUR" \
+        "Recompilar dux-qt-runtime após update do Qt" \
         "Garantir Wireshark" \
         "Garantir Burp Suite" \
         "Reparar comandos locais conflitantes" \

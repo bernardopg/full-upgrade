@@ -473,6 +473,115 @@ _update_system_aur_run() {
 PACNEW_NEVER_AUTO_RE='^/etc/(sudoers|passwd|shadow|group|gshadow|fstab|crypttab)$'
 
 
+# ── Rebuild do dux-qt-runtime após update do Qt ──────────────────────────────────
+# O dux-qt-runtime (UI do Dux Modular Shell, Dux Files, Dux Calendar e do
+# greeter da tela de login) usa APIs privadas do Qt: precisa ser recompilado a
+# cada update de qt6-base, qt6-declarative ou qt6-wayland. No AUR a versão do
+# pacote não muda quando o Qt muda, então o update do AUR nunca o recompila e a
+# próxima abertura do shell ou do greeter pode falhar ao carregar a biblioteca.
+# O step compara a data de instalação do runtime com a desses pacotes do Qt e
+# recompila (--rebuild) só quando algum deles é mais novo. Pacote do runtime
+# vindo de repositório oficial é recompilado pelo próprio repositório: nada a
+# fazer. A variante -bin é pré-compilada para um Qt fixo: rebuild não adianta.
+DUX_QT_RUNTIME_LIB="/usr/lib/libdux-qt-runtime.so.0"
+DUX_QT_RUNTIME_QT_PKGS=(qt6-base qt6-declarative qt6-wayland)
+
+# Puro: %INSTALLDATE% (epoch) do pacote $1 no banco local do pacman
+# (PACMAN_LOCAL_DB, padrão /var/lib/pacman/local). Confere %NAME% para que
+# qt6-base não case qt6-base-algo. rc 1 se o pacote não está instalado.
+pacman_local_installdate() {
+  local db="${PACMAN_LOCAL_DB:-/var/lib/pacman/local}" d
+  for d in "$db/$1"-[0-9]*/; do
+    [[ -r "${d}desc" ]] || continue
+    awk -v want="$1" '
+      # kcov-excl-start (programa embutido, não é Bash)
+      /^%NAME%$/ { getline; name = $0 }
+      /^%INSTALLDATE%$/ { getline; date = $0 }
+      END { if (name == want && date ~ /^[0-9]+$/) { print date; ok = 1 } exit !ok }
+      # kcov-excl-stop
+    ' "${d}desc" && return 0
+  done
+  return 1
+}
+
+# Puro: pacotes do Qt (DUX_QT_RUNTIME_QT_PKGS) instalados depois do pacote $1,
+# um por linha. Vazio = runtime em dia com o Qt.
+dux_qt_runtime_stale_qt_pkgs() {
+  local rt q tq
+  rt="$(pacman_local_installdate "$1")" || return 1
+  for q in "${DUX_QT_RUNTIME_QT_PKGS[@]}"; do
+    tq="$(pacman_local_installdate "$q")" || continue
+    (( tq > rt )) && printf '%s\n' "$q"
+  done
+  return 0
+}
+
+rebuild_dux_qt_runtime_after_qt() {
+  local pkg helper out rc probe
+  local -a stale=() cmd=()
+  pkg="$(pacman -Qoq "$DUX_QT_RUNTIME_LIB" 2>/dev/null | head -1)"
+  if [[ -z "$pkg" ]]; then
+    log "  dux-qt-runtime não instalado por pacote; nada a recompilar."
+    return 0
+  fi
+  local -a foreign=()
+  mapfile -t foreign < <(pacman -Qmq 2>/dev/null)
+  if ! array_contains "$pkg" "${foreign[@]}"; then
+    log "  ${pkg} vem de repositório oficial; o repositório o recompila a cada Qt."
+    return 0
+  fi
+  mapfile -t stale < <(dux_qt_runtime_stale_qt_pkgs "$pkg")
+  if (( ${#stale[@]} == 0 )); then
+    log "  ${pkg} já compilado contra o Qt instalado."
+    return 0
+  fi
+  log "  Qt atualizado depois do ${pkg}: ${stale[*]}."
+  if [[ "$pkg" == *-bin ]]; then
+    remediation "paru -S dux-qt-runtime  # troca a variante -bin pela compilada localmente"
+    STEP_REASON="${pkg} é pré-compilado para outro Qt (${stale[*]} mudou); aguarde o -bin novo ou troque por dux-qt-runtime"
+    return "$RC_TODO"
+  fi
+  helper="$(detect_aur_helper 2>/dev/null || true)"
+  case "$helper" in
+    paru) cmd=(paru -S --rebuild --noconfirm --skipreview "$pkg") ;;
+    yay|pikaur) cmd=("$helper" -S --rebuild --noconfirm "$pkg") ;;
+    *)
+      remediation "makepkg -si no clone AUR do ${pkg}"
+      STEP_REASON="${pkg} precisa de rebuild após update do Qt e não há helper AUR"
+      return "$RC_TODO"
+      ;;
+  esac
+  log "  Recompilando ${pkg} contra o Qt novo..."
+  out="$(run_network_cmd "${cmd[@]}")"
+  rc=$?
+  printf '%s\n' "$out" | log_stream
+  if (( rc != 0 )); then
+    (( rc == RC_WARN )) && { STEP_REASON="${pkg}: rebuild sem rede; fica para o próximo run"; return "$RC_WARN"; }
+    remediation "${cmd[*]}"
+    STEP_REASON="${pkg}: rebuild contra o Qt novo falhou (rc=${rc}); o shell e o greeter podem não abrir"
+    return 1
+  fi
+  mapfile -t stale < <(dux_qt_runtime_stale_qt_pkgs "$pkg")
+  if (( ${#stale[@]} )); then
+    STEP_REASON="${pkg}: rebuild rodou, mas a instalação segue mais velha que ${stale[*]}"
+    return 1
+  fi
+  # A biblioteca nova carrega? `dms qs --version` (ou dfiles/dcal) a abre via
+  # purego sem subir UI nem tocar no shell em execução.
+  for probe in dms dfiles dcal; do
+    has "$probe" || continue
+    if timeout 20 "$probe" qs --version >/dev/null 2>&1; then
+      log "  ${pkg} recompilado; ${probe} carrega a biblioteca nova. Shell em execução segue na antiga até o próximo restart (dms restart)."
+      return 0
+    fi
+    STEP_REASON="${pkg} recompilado, mas '${probe} qs --version' não carrega a biblioteca"
+    return 1
+  done
+  log "  ${pkg} recompilado contra o Qt novo."
+  return 0
+}
+
+
 pacnew_safe_merge() {
   local current="$1" new="$2"
   [[ -r "$current" && -r "$new" ]] || return 1

@@ -32,6 +32,7 @@ Atualizar mirrors|packages|mirror,network,sudo,pacman|mutating|120||refresh_mirr
 Limpar lock stale do pacman|repair|pacman|mutating|30||ensure_pacman_lock_is_clean|Remove lock obsoleto do pacman quando nenhum gerenciador está rodando.
 Reparar ambiente GnuPG/AUR|repair|aur,gnupg|mutating|60||repair_gnupg_runtime|Corrige permissões de GnuPG e reinicia dirmngr para evitar falhas no AUR.
 Atualizar pacotes do sistema e AUR|packages|update,network,slow,system,aur,pacman|mutating|1800||update_system_aur|Atualiza pacotes oficiais e AUR com AUR_HELPER (paru/yay/pikaur detectados) ou pacman.
+Recompilar dux-qt-runtime após update do Qt|packages|dux,qt,aur,rebuild,sudo,network|mutating|1800|pacman|rebuild_dux_qt_runtime_after_qt|Recompila (--rebuild do helper AUR) o dux-qt-runtime instalado do AUR quando qt6-base, qt6-declarative ou qt6-wayland foi instalado depois dele: o runtime usa APIs privadas do Qt e, sem rebuild, o Dux Modular Shell, o Dux Files e o greeter podem não abrir. Confere a biblioteca nova com `dms qs --version`; variante -bin vira todo.
 Garantir Wireshark|security|security,wireshark,network|mutating|180||ensure_wireshark|Garante/atualiza o pacote oficial wireshark-qt.
 Garantir Burp Suite|security|security,burp,aur,network|mutating|300|paru|ensure_burpsuite|Garante/atualiza o Burp Suite e usa fallback oficial PortSwigger quando necessário.
 Reparar comandos locais conflitantes|repair|shadowing|mutating|30||repair_known_command_shadowing|Move binários manuais em /usr/local/bin que sombreiam pacotes gerenciados.

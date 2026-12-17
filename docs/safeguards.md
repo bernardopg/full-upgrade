@@ -35,6 +35,13 @@ o que o full-upgrade faz e por quê.
 - **Temp dirs do Codex:** clones `git-*` e stagings abandonados em
   `~/.codex/.tmp` (acumulavam dezenas de GiB) são removidos, preservando os mais
   novos que `CODEX_TMP_KEEP_DAYS` para não quebrar um refresh em andamento.
+- **Rebuild do dux-qt-runtime:** só roda quando um dos pacotes do Qt
+  (`qt6-base`, `qt6-declarative`, `qt6-wayland`) tem data de instalação mais
+  nova que a do runtime, e só para o pacote vindo do AUR. Depois do rebuild,
+  confere que a instalação ficou mais nova que o Qt e que `dms qs --version`
+  carrega a biblioteca. O shell em execução segue na biblioteca antiga até o
+  próximo `dms restart`. A variante `-bin` vira `todo`, porque é pré-compilada
+  para um Qt fixo.
 - **Pythons do uv superados:** só sai o patch que tem outro mais novo do mesmo
   minor. Ficam o alvo de cada link de minor (`cpython-3.13-…`) e qualquer patch
   citado num `pyvenv.cfg` das ferramentas uv, do pipx ou de

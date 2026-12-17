@@ -65,7 +65,7 @@ dentro de `packages`.
 | Preflight | Lock anti-concorrência, sudo, espaço em `/` e `/boot`, `archlinux-keyring`, backup de configs críticas de `/etc` (`tar.zst` com rotação). |
 | Snapshot e mirrors | `snapper`/`timeshift` em btrfs com checagem de espaço; `reflector`/`rate-mirrors` com backup validado da mirrorlist. |
 | Backup fora da máquina | Réplica criptografada (Restic) do snapshot Timeshift mais recente (`@` + `@home`) na nuvem via rclone (`TIMESHIFT_CLOUD_BACKUP`) e num servidor da rede local via SFTP (`HOMELAB_BACKUP`), com retenção e cooldown próprios. |
-| Sistema | `pacman`, AUR (`paru`/`yay`/`pikaur`), reparos de lock, GnuPG e conflitos locais, órfãos recursivos, `.pacnew/.pacsave`. |
+| Sistema | `pacman`, AUR (`paru`/`yay`/`pikaur`), reparos de lock, GnuPG e conflitos locais, órfãos recursivos, `.pacnew/.pacsave`. O `dux-qt-runtime` do AUR (Dux Modular Shell, Dux Files, greeter) é recompilado quando `qt6-base`, `qt6-declarative` ou `qt6-wayland` foi instalado depois dele: usa APIs privadas do Qt e a versão do pacote não muda com o Qt. |
 | Apps e containers | Flatpak, Snap e pull de imagens Docker em paralelo, com aviso de container rodando imagem antiga. |
 | Firmware e boot | `fwupdmgr` e `bootctl`. |
 | JavaScript | npm (prefixo ativo, `~/.npm-global` e o do Node em uso), globais npm e pnpm, corepack, Bun e Deno (pulados quando vêm do pacman). |

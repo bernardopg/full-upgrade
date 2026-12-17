@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Adicionado
+
+- `Recompilar dux-qt-runtime após update do Qt` (packages): o
+  `dux-qt-runtime` do Dux Desktop 2.2 usa APIs privadas do Qt e precisa ser
+  recompilado a cada update de `qt6-base`, `qt6-declarative` ou `qt6-wayland`,
+  mas no AUR a versão do pacote não muda com o Qt, então o update normal nunca
+  o recompilava. Sem isso, o Dux Modular Shell, o Dux Files, o Dux Calendar e
+  o greeter da tela de login podiam não abrir depois de um update do Qt. O
+  step compara as datas de instalação no banco local do pacman, roda o
+  `--rebuild` do helper AUR só quando algum pacote do Qt é mais novo e confere
+  que `dms qs --version` carrega a biblioteca nova. Runtime de repositório
+  oficial fica com o repositório; a variante `-bin` vira `todo`.
 
 ## [4.12.0] - 2026-12-17
 ### Adicionado
