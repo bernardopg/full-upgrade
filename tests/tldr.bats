@@ -26,6 +26,9 @@ EOF
 }
 
 @test "tldr: ausente não falha nem tenta atualizar" {
+  # Esconde o tldr do sistema (tealdeer instalado): sem isso o teste rodava o
+  # `tldr --update` real, com rede, e falhava quando o download falhava.
+  has() { [[ "$1" != tldr ]] && command -v "$1" >/dev/null 2>&1; }
   run update_tldr_cache
 
   [ "$status" -eq 0 ]
