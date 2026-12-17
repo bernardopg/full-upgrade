@@ -104,6 +104,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `ORPHAN_CLEANUP_MAX_ROUNDS` | `5` | Rodadas de remoção de órfãos; sobrou item, vira `todo`. |
 | `COREDUMP_KEEP_DAYS` | `7` | Retenção de dumps em `/var/lib/systemd/coredump`. |
 | `CODEX_TMP_KEEP_DAYS` | `1` | Retenção dos temp dirs do Codex em `~/.codex/.tmp`. |
+| `UV_PYTHON_SCAN_DIRS` | `~/development` | Árvores varridas atrás de `pyvenv.cfg` antes de desinstalar um Python do uv superado; patch citado ali fica. |
 | `DOCKER_INFO_TIMEOUT_S` | `5` | Timeout para detectar daemon Docker inacessível. |
 | `DOCKER_PULL_JOBS` | `4` | Pulls simultâneos; `1` volta ao modo em série. |
 

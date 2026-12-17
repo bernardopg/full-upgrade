@@ -896,6 +896,14 @@ run_all_steps() {
     fi
 
     if (( NO_CLEANUP )); then
+        step_skip "Limpar Pythons do uv superados" "--no-cleanup"
+    elif has uv; then
+        run_step "Limpar Pythons do uv superados" cleanup_uv_python_superseded
+    else
+        step_skip "Limpar Pythons do uv superados" "uv não instalado"
+    fi
+
+    if (( NO_CLEANUP )); then
         step_skip "Remover pacotes órfãos" "--no-cleanup"
     elif has pacman; then
         if (( SUDO_READY )); then

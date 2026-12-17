@@ -9,6 +9,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
   atualizada com `goose update` e `CONFIGURE=false`, só quando a release
   estável do GitHub (`aaif-goose/goose`) é mais nova que a local; o script do
   projeto baixa ~200 MB a cada chamada e confere a proveniência via Sigstore.
+- `Limpar Pythons do uv superados` (cleanup): desinstala os patches de Python
+  que `uv python upgrade` deixa para trás. Mantém o alvo de cada link de minor
+  e todo patch citado num `pyvenv.cfg` das ferramentas uv, do pipx ou das
+  árvores de `UV_PYTHON_SCAN_DIRS` (padrão `~/development`). Na máquina de
+  referência liberou 1,5 GB (20 intérpretes para 6).
 
 ### Corrigido
 

@@ -97,6 +97,7 @@ FULL_UPGRADE_AUR_IGNORE|list||[Pacotes] Pacotes AUR fora do upgrade (espaço ou 
 ORPHAN_CLEANUP_MAX_ROUNDS|int||[Pacotes] Rodadas máximas na remoção de órfãos recursivos
 COREDUMP_KEEP_DAYS|int||[Limpeza] Retenção de dumps em /var/lib/systemd/coredump (dias)
 CODEX_TMP_KEEP_DAYS|int||[Limpeza] Retenção de temp dirs git-* em ~/.codex/.tmp (dias)
+UV_PYTHON_SCAN_DIRS|list||[Limpeza] Árvores com venvs que podem prender um Python do uv (espaço ou vírgula)
 FULL_UPGRADE_PIP_USER_IGNORE|list||[Linguagens] Pacotes pip --user fora do update (espaço ou vírgula)
 FULL_UPGRADE_UV_TOOL_HOLD_IGNORE|list||[Linguagens] Ferramentas uv fixadas de propósito (espaço ou vírgula)
 RUST_CVE_REBUILD_TTL_D|int||[Linguagens] Dias antes de repetir um rebuild Rust que não corrigiu a CVE

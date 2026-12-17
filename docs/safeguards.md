@@ -35,6 +35,10 @@ o que o full-upgrade faz e por quê.
 - **Temp dirs do Codex:** clones `git-*` e stagings abandonados em
   `~/.codex/.tmp` (acumulavam dezenas de GiB) são removidos, preservando os mais
   novos que `CODEX_TMP_KEEP_DAYS` para não quebrar um refresh em andamento.
+- **Pythons do uv superados:** só sai o patch que tem outro mais novo do mesmo
+  minor. Ficam o alvo de cada link de minor (`cpython-3.13-…`) e qualquer patch
+  citado num `pyvenv.cfg` das ferramentas uv, do pipx ou de
+  `UV_PYTHON_SCAN_DIRS`. Pré-releases nunca entram na comparação.
 - **Verificação final por gerenciador:** depois dos updates, `pacman`/AUR, npm,
   pnpm, cargo, gems e Flatpak são consultados de novo. Sobrou pendência, vira
   `todo` com o comando de remediação.

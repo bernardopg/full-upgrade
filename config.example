@@ -125,6 +125,7 @@ AI_CLI_VERSION_TIMEOUT_S=5  # teto por CLI no inventário Doctor: AI CLIs
 ORPHAN_CLEANUP_MAX_ROUNDS=5  # rodadas máximas para remover órfãos recursivos
 COREDUMP_KEEP_DAYS=7  # dias de retenção de dumps em /var/lib/systemd/coredump (0/inválido = 7)
 CODEX_TMP_KEEP_DAYS=1  # dias de retenção de temp dirs git-* em ~/.codex/.tmp
+UV_PYTHON_SCAN_DIRS="$HOME/development"  # venvs que podem prender um patch de Python do uv (espaço ou vírgula)
 
 # ── Auto-remediações / Auto-remediation (opt-in; nunca sob doctor/dry-run) ─────
 # AUTO_FIX_RUST_CVES      1 = rustup self/update p/ CVEs de toolchain Rust

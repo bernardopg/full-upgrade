@@ -155,6 +155,7 @@ Atualizar plugins Hyprland (hyprpm)|shell|hyprpm,update,network|mutating|120|hyp
 Limpar cache do pacman|cleanup|pacman,sudo|mutating|60||cleanup_paccache|Remove versões antigas do cache pacman mantendo duas.
 Limpar cache de build do AUR|cleanup|aur,cache|mutating|120||cleanup_aur_cache|Remove artefatos de build/clone do AUR (paru/yay) que crescem sem limite.
 Limpar temp dirs de plugins do Codex|cleanup|codex,cache|mutating|120||cleanup_codex_plugin_tmp|Remove temp dirs git-* e stagings marketplace-upgrade-*/marketplace-plugin-source-* que o Codex vaza em ~/.codex a cada refresh de marketplace, mantendo os mais novos que CODEX_TMP_KEEP_DAYS.
+Limpar Pythons do uv superados|cleanup|python,uv,cache|mutating|120|uv,jq|cleanup_uv_python_superseded|Desinstala os patches de Python do uv que `uv python upgrade` deixou para trás (há patch mais novo do mesmo minor), mantendo o alvo de cada link de minor e qualquer patch citado num pyvenv.cfg das ferramentas uv, do pipx ou de UV_PYTHON_SCAN_DIRS.
 Limpar snapshots full-upgrade antigos|cleanup|snapshot,sudo|mutating|1800||cleanup_old_snapshots|Remove snapshots antigos criados pelo full-upgrade mantendo SNAPSHOT_KEEP.
 Remover pacotes órfãos|cleanup|pacman,sudo|mutating|120||cleanup_orphans|Remove pacotes órfãos somente com confirmação ou --yes.
 Verificar arquivos .pacnew/.pacsave|packages|pacman,config,repair,sudo|read|30||check_pacnew_files|Lista arquivos pendentes e, com AUTO_MERGE_PACNEW=1, mescla casos seguros fora de doctor/dry-run/no-repair.

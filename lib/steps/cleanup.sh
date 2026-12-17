@@ -202,6 +202,105 @@ codex_tmp_dirs_to_delete() {
 
 
 
+# ── Pythons do uv superados ──────────────────────────────────────────────────────
+# `uv python upgrade` (step "Atualizar Python gerenciado pelo uv") instala o patch
+# novo de cada minor e aponta o diretório cpython-3.X-<plataforma> para ele, mas
+# nunca desinstala o patch anterior: a cada release sobra ~100 MB. Os venvs e as
+# ferramentas uv criados pelo uv >= 0.8 apontam o diretório do minor, então o
+# patch velho só fica órfão. Um venv antigo pode ainda apontar o patch exato: por
+# isso o step mantém todo patch citado num pyvenv.cfg das ferramentas uv, do pipx
+# ou das árvores de UV_PYTHON_SCAN_DIRS.
+
+# Puro: lê o JSON de `uv python list --only-installed --output-format json` e
+# imprime a chave dos intérpretes do uv que têm um patch mais novo instalado na
+# mesma linha (implementação, minor, variante e plataforma). Pré-releases
+# (3.15.0rc1) não entram na comparação: nem saem nem contam como mais novas.
+uv_python_superseded_keys() {
+  jq -r '.[] | select(.path | test("/uv/python/")) | .key' <<<"$1" 2>/dev/null | awk '
+    # kcov-excl-start (programa embutido, não é Bash)
+    {
+      key = $0
+      n = split(key, f, "-")
+      if (n < 3) next
+      impl = f[1]; ver = f[2]
+      plat = substr(key, length(impl) + length(ver) + 3)
+      variant = ""
+      if (match(ver, /\+.*/)) { variant = substr(ver, RSTART); ver = substr(ver, 1, RSTART - 1) }
+      if (split(ver, v, ".") != 3 || v[1] !~ /^[0-9]+$/ || v[2] !~ /^[0-9]+$/ || v[3] !~ /^[0-9]+$/) next
+      grp = impl SUBSEP v[1] "." v[2] SUBSEP variant SUBSEP plat
+      patch = v[3] + 0
+      if (!(grp in best) || patch > best[grp]) best[grp] = patch
+      keys[key] = grp; patches[key] = patch
+    }
+    END {
+      for (k in keys) if (patches[k] < best[keys[k]]) print k
+    }
+    # kcov-excl-stop
+  ' | sort -V
+}
+
+# pyvenv.cfg dos venvs que podem apontar um intérprete do uv: ferramentas uv,
+# venvs do pipx e as árvores de UV_PYTHON_SCAN_DIRS (padrão ~/development), sem
+# descer em node_modules, .git e target.
+uv_python_venv_cfgs() {
+  local -a roots=() extra=()
+  local d
+  roots+=("$(uv tool dir 2>/dev/null || true)" "${XDG_DATA_HOME:-$HOME/.local/share}/pipx/venvs")
+  read -r -a extra <<<"${UV_PYTHON_SCAN_DIRS//,/ }"
+  roots+=("${extra[@]}")
+  for d in "${roots[@]}"; do
+    [[ -n "$d" && -d "$d" ]] || continue
+    find "$d" -maxdepth 6 \( -name node_modules -o -name .git -o -name target \) -prune \
+      -o -name pyvenv.cfg -type f -print 2>/dev/null
+  done
+}
+
+cleanup_uv_python_superseded() {
+  local json pydir k t before after
+  json="$(uv python list --only-installed --output-format json 2>/dev/null)"
+  if [[ -z "$json" ]]; then
+    STEP_REASON="uv python list falhou; nada removido"
+    return "$RC_WARN"
+  fi
+  local -a cands=() linked=() cfgs=() victims=() kept=()
+  mapfile -t cands < <(uv_python_superseded_keys "$json")
+  if (( ${#cands[@]} == 0 )); then
+    log "  Nenhum Python do uv superado por patch mais novo."
+    return 0
+  fi
+  pydir="$(uv python dir 2>/dev/null || true)"
+  if [[ -n "$pydir" && -d "$pydir" ]]; then
+    for t in "$pydir"/*; do
+      [[ -L "$t" ]] && linked+=("$(basename "$(readlink -f "$t")")")
+    done
+  fi
+  mapfile -t cfgs < <(uv_python_venv_cfgs)
+  for k in "${cands[@]}"; do
+    if array_contains "$k" "${linked[@]}"; then
+      kept+=("$k (alvo de link)")
+    elif (( ${#cfgs[@]} )) && grep -qsF "/${k}/" "${cfgs[@]}"; then
+      kept+=("$k (usado por venv)")
+    else
+      victims+=("$k")
+    fi
+  done
+  (( ${#kept[@]} )) && log "  Mantidos: ${kept[*]}"
+  if (( ${#victims[@]} == 0 )); then
+    log "  Nenhum Python do uv superado sem uso."
+    return 0
+  fi
+  before="$(du -sm "$pydir" 2>/dev/null | awk '{print $1}')"
+  log "  Removendo ${#victims[@]} Python(s) do uv superado(s): ${victims[*]}"
+  if ! run_logged uv python uninstall "${victims[@]}"; then
+    STEP_REASON="uv python uninstall falhou; veja o log"
+    return "$RC_WARN"
+  fi
+  after="$(du -sm "$pydir" 2>/dev/null | awk '{print $1}')"
+  [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] && log "  ${pydir}: ${before}MB → ${after}MB."
+  return 0
+}
+
+
 # Remove os temp dirs que o Codex abandona a cada refresh de plugins:
 #   - clones bare git-* em ~/.codex/.tmp;
 #   - stagings marketplace-upgrade-* em ~/.codex/.tmp/marketplaces/.staging

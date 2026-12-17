@@ -69,7 +69,7 @@ dentro de `packages`.
 | Apps e containers | Flatpak, Snap e pull de imagens Docker em paralelo, com aviso de container rodando imagem antiga. |
 | Firmware e boot | `fwupdmgr` e `bootctl`. |
 | JavaScript | npm (prefixo ativo, `~/.npm-global` e o do Node em uso), globais npm e pnpm, corepack, Bun e Deno (pulados quando vêm do pacman). |
-| Python | pip `--user`, pipx, uv, Python gerenciado pelo uv e Poetry. Ferramenta uv presa por restrição do receipt vira `todo`. |
+| Python | pip `--user`, pipx, uv, Python gerenciado pelo uv e Poetry. Ferramenta uv presa por restrição do receipt vira `todo`. Os patches de Python que o `uv python upgrade` deixa para trás saem no step de limpeza `Limpar Pythons do uv superados`. |
 | Rust | `rustup`, `cargo-install-update`, auditoria com `cargo-audit` e remediação opcional de CVEs (`AUTO_FIX_RUST_CVES`). |
 | Outras linguagens | Go (só reinstala o que mudou; binário compilado num clone git fica com o clone), .NET, Ruby gems, ghcup, Arduino CLI e ferramentas do mise (dentro do intervalo do config). |
 | Shell, editor e IDE | Oh My Zsh, plugins Zsh (customizados e clones git avulsos, como `~/.local/share/zsh-defer`), Neovim Lazy/Mason (download quebrado no registro vira `warn` com a versão instalada mantida), `hyprpm`, extensões VSCode/Cursor/Codium e cache do tldr. |
