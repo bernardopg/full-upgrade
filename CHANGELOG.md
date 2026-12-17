@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.13.0] - 2026-12-17
 ### Adicionado
 
 - `Recompilar dux-qt-runtime após update do Qt` (packages): o
