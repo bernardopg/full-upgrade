@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.11.1] - 2026-12-17
 ### Corrigido
 
 - `Checar plugins do KiCad (PCM)` só aponta a versão que o próprio PCM
