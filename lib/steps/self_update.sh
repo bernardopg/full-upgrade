@@ -69,6 +69,17 @@ self_pacman_managed_bin() {
   printf '%s\n' "$sysbin"
 }
 
+# Versão (pkgver, sem epoch nem pkgrel) do pacote full-upgrade instalado pelo
+# pacman. Vazio quando não há pacote.
+self_pacman_pkg_version() {
+  has pacman || return 1
+  local v
+  v="$(pacman -Q full-upgrade 2>/dev/null | awk '{ print $2 }')"
+  [[ -n "$v" ]] || return 1
+  v="${v#*:}"
+  printf '%s\n' "${v%-*}"
+}
+
 # Classifica a cópia local (~/.local/bin/full-upgrade, que vem antes de
 # /usr/bin no PATH) frente a uma instalação pacman:
 #   dev  — symlink para dentro de um checkout git (setup de desenvolvimento,
@@ -209,6 +220,17 @@ self_update_notice() {
   case "$cmp" in
     # 2: a versão atual é anterior à última publicada.
     2)
+      # O próprio run pode ter atualizado o pacote AUR (step de pacotes roda
+      # antes): o processo segue com a versão carregada no início, mas o pacote
+      # já está na última. Não há nada a fazer; a versão nova vale no próximo run.
+      local pkgver=""
+      if [[ -n "$(self_pacman_managed_bin 2>/dev/null || true)" ]]; then
+        pkgver="$(self_pacman_pkg_version 2>/dev/null || true)"
+      fi
+      if [[ -n "$pkgver" && "$(self_version_compare "$(_self_normalize_version "$pkgver")" "$latest")" != 2 ]]; then
+        log "  Pacote já atualizado para v${pkgver} (este run carregou v${current}); a versão nova vale a partir do próximo run."
+        return 0
+      fi
       log "  ${C_YELLOW}Nova versão disponível: v${current} → v${latest}.${C_RESET}"
       if [[ -n "$(self_pacman_managed_bin 2>/dev/null || true)" ]]; then
         log "  Instalação gerenciada pelo pacman: atualize via pacote AUR (ex.: paru/yay -Syu full-upgrade)."

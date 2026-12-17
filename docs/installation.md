@@ -90,7 +90,9 @@ full-upgrade --update -y    # sem perguntar
 
 No fluxo normal, o step **Checar atualização do full-upgrade** só avisa quando
 há versão nova; ele não baixa nada. Instalações pelo AUR devem ser atualizadas
-pelo helper (`paru -S full-upgrade`).
+pelo helper (`paru -S full-upgrade`). Quando o próprio run já atualizou o pacote
+AUR para a última versão, o step fecha `ok` com uma nota: o processo segue com a
+versão carregada no início e a nova vale a partir do próximo run.
 
 | Chave | Default | Descrição |
 | --- | --- | --- |

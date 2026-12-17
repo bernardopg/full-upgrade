@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- `Checar atualização do full-upgrade` não aponta mais "atualização
+  disponível" quando o próprio run já atualizou o pacote AUR para a última
+  versão: compara também a versão do pacote instalado (`pacman -Q`) e fecha
+  `ok` com uma nota de que a versão nova vale a partir do próximo run.
 
 ## [4.11.1] - 2026-12-17
 ### Corrigido

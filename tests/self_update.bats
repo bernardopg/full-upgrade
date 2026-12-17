@@ -132,6 +132,44 @@ setup() {
   [[ "$output" == *"3.1.0"* ]]
 }
 
+@test "notice: pacote AUR já atualizado no próprio run => 0 com nota" {
+  has() { [[ "$1" == curl || "$1" == pacman ]]; }
+  self_latest_version() { printf '4.11.1'; }
+  self_pacman_managed_bin() { printf '/usr/bin/full-upgrade\n'; }
+  pacman() { [[ "$1" == -Q ]] && printf 'full-upgrade 4.11.1-1\n'; }
+  SCRIPT_VERSION="4.11.0"
+  STEP_REASON=""
+  QUIET=0
+  run self_update_notice
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Pacote já atualizado para v4.11.1 (este run carregou v4.11.0)"* ]]
+  [[ "$output" != *"Nova versão disponível"* ]]
+}
+
+@test "notice: pacote AUR ainda atrás => RC_TODO" {
+  has() { [[ "$1" == curl || "$1" == pacman ]]; }
+  self_latest_version() { printf '4.11.1'; }
+  self_pacman_managed_bin() { printf '/usr/bin/full-upgrade\n'; }
+  pacman() { [[ "$1" == -Q ]] && printf 'full-upgrade 1:4.11.0-2\n'; }
+  SCRIPT_VERSION="4.11.0"
+  STEP_REASON=""
+  QUIET=0
+  run self_update_notice
+  [ "$status" -eq "$RC_TODO" ]
+  [[ "$output" == *"Nova versão disponível: v4.11.0 → v4.11.1"* ]]
+  [[ "$output" == *"pacote AUR"* ]]
+}
+
+@test "self_pacman_pkg_version: tira epoch e pkgrel; sem pacote falha" {
+  has() { [[ "$1" == pacman ]]; }
+  pacman() { printf 'full-upgrade 2:4.11.1-3\n'; }
+  run self_pacman_pkg_version
+  [ "$output" = 4.11.1 ]
+  pacman() { return 1; }
+  run self_pacman_pkg_version
+  [ "$status" -ne 0 ]
+}
+
 @test "notice: já está na versão mais recente => 0" {
   has() { [[ "$1" == curl ]]; }
   self_latest_version() { printf '3.0.0'; }
