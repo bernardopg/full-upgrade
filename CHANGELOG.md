@@ -3,6 +3,22 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- `Remover pacotes órfãos` não remove mais o pacote `-debug` que o makepkg
+  gera (`OPTIONS=(debug)`, padrão do Arch) e que o yay/paru instala como
+  dependência, enquanto o pacote base estiver instalado. Antes, cada rebuild
+  AUR o reinstalava e o run seguinte o removia, levando junto os símbolos que
+  o `coredumpctl debug` precisa. Pacote comum terminado em `-debug` (ex.:
+  `ruby-debug`) segue a regra normal. `ORPHAN_KEEP_DEBUG=0` restaura o
+  comportamento anterior.
+- `Doctor: crashes recorrentes (coredump)` trata executável em diretório
+  temporário (`/tmp`, `/var/tmp`, `$TMPDIR`) como build local ou de teste,
+  como já fazia com `target/` do cargo: vira nota, sem `todo`. AppImages
+  (`.mount_*`, `appimage_extracted_*`) continuam contando.
+- A barra de progresso desconta desde o início os steps cuja dependência de
+  comando do catálogo já falta. Antes, o total encolhia a cada skip (186 para
+  156 no run de 2026-12-18) e a porcentagem dava saltos.
 
 ## [4.13.0] - 2026-12-17
 ### Adicionado

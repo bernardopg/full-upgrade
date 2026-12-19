@@ -1416,6 +1416,12 @@ step_start() {
   _maybe_print_section "$_cat"
   STEP_NAMES+=("$name")
   STEP_CATEGORIES+=("$_cat")
+  # Previsto como skip, mas a dependência apareceu durante o run (instalada por
+  # um step anterior): volta a contar no total, senão o contador passa dele.
+  if (( ${TOTAL_STEPS:-0} > 0 )) && _step_skip_predicted "$name"; then
+    TOTAL_STEPS=$((TOTAL_STEPS + 1))
+    PREDICTED_SKIPS="$(grep -vxF -- "$name" <<<"$PREDICTED_SKIPS" || true)"
+  fi
   STEP_START=$SECONDS
   STEP_START_ISO="$(date -Is)"
   STEP_REASON=""   # limpa motivo do step anterior; a função do step pode redefinir
@@ -1501,8 +1507,10 @@ step_skip() {
     _maybe_print_section "$_cat"
     _prev_kind="${LAST_OUTPUT_KIND}"
   fi
-  # Skips pedidos já foram descontados no catálogo; ausências dinâmicas não.
-  if (( ${TOTAL_STEPS:-0} > 0 )) && ! _step_skip_requested "$name"; then
+  # Skips pedidos e dependências já ausentes no início foram descontados em
+  # plan_progress_total; só as ausências descobertas durante o run, não.
+  if (( ${TOTAL_STEPS:-0} > 0 )) && ! _step_skip_requested "$name" \
+    && ! _step_skip_predicted "$name"; then
     TOTAL_STEPS=$((TOTAL_STEPS - 1))
   fi
   STEP_NAMES+=("$name")

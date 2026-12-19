@@ -78,6 +78,33 @@ EOF
   [ "$TOTAL_STEPS" -eq 2 ]
 }
 
+@test "plan_progress_total desconta já no início os steps sem dependência" {
+  FULL_UPGRADE_SKIP=""
+  step_catalog() {
+    printf '%s\n' \
+      'Passo A|tools|x|mutating|60|fu-dep-presente|fa|d' \
+      'Passo B|tools|x|mutating|60|fu-dep-ausente|fb|d' \
+      'Passo C|tools|x|mutating|60||fc|d'
+  }
+  has() { [[ "$1" == fu-dep-presente ]]; }
+  plan_progress_total
+  [ "$TOTAL_STEPS" -eq 2 ]
+  [ "$PREDICTED_SKIPS" = "Passo B" ]
+  # O skip previsto não desconta de novo; um skip descoberto no run, sim.
+  step_skip "Passo B" "cmd-ausente: fu-dep-ausente" >/dev/null
+  [ "$TOTAL_STEPS" -eq 2 ]
+  step_skip "Passo C" "ferramenta ausente" >/dev/null
+  [ "$TOTAL_STEPS" -eq 1 ]
+}
+
+@test "step previsto como skip que acaba rodando volta a contar no total" {
+  TOTAL_STEPS=5
+  PREDICTED_SKIPS=$'Passo B\nPasso D'
+  step_start "Passo B" >/dev/null
+  [ "$TOTAL_STEPS" -eq 6 ]
+  [ "$PREDICTED_SKIPS" = "Passo D" ]
+}
+
 @test "Go e Muse compartilham cobertura com inventário" {
   go() { printf '\tpath\texample.org/tool/cmd/cli\n\tmod\texample.org/tool\tv1.2.3\n'; }
   [ "$(go_tool_module fake)" = example.org/tool/cmd/cli ]

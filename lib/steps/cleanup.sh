@@ -492,15 +492,71 @@ cleanup_paccache() {
 
 
 
+# pkgname e pkgbase de todo pacote instalado que não é ele mesmo um -debug,
+# um por linha. Lê a base local direto: `pacman -Qi` não mostra o pkgbase, e
+# num pacote dividido o -debug leva o nome do pkgbase, não o de cada pkgname.
+installed_pkgbases() {
+  local db="${PACMAN_LOCAL_DB:-/var/lib/pacman/local}"
+  awk '
+    FNR == 1 { n = "" }
+    p == "%NAME%" { n = $0; if (n !~ /-debug$/) print n }
+    p == "%BASE%" && n !~ /-debug$/ { print }
+    { p = $0 }
+  ' "$db"/*/desc 2>/dev/null | sort -u
+}
+
+# makepkg com OPTIONS=(debug), o padrão do Arch, gera ${pkgbase}-debug junto
+# de cada pacote AUR, e o yay/paru o instala como dependência. Como nada o
+# declara, `pacman -Qdtq` o lista já no run seguinte. Removê-lo apagava os
+# símbolos que o `coredumpctl debug` precisa de um pacote ainda instalado, e o
+# próximo rebuild o reinstalava: bitter-browser-debug entrou e saiu 3 vezes
+# entre 2026-11-22 e 2026-12-18. Lista os órfãos -debug a manter: pacote de
+# símbolos de verdade (descrição gerada pelo makepkg, o que exclui pacotes
+# comuns terminados em -debug, como ruby-debug) cujo pkgbase segue instalado.
+# Sem o pacote base, o -debug é órfão de verdade e sai normalmente.
+orphan_debug_packages_to_keep() {
+  (( ${ORPHAN_KEEP_DEBUG:-1} )) || return 0
+  local -a cands=()
+  local p
+  for p in "$@"; do
+    [[ "$p" == *-debug ]] && cands+=("$p")
+  done
+  (( ${#cands[@]} > 0 )) || return 0
+  local info
+  info="$(LC_ALL=C pacman -Qi -- "${cands[@]}" 2>/dev/null || true)"
+  awk '
+    FNR == NR { have[$0] = 1; next }
+    /^Name +:/ { name = $3 }
+    /^Description +: Detached debugging symbols for / { if ($NF in have) print name }
+  ' <(installed_pkgbases) - <<<"$info"
+}
+
+# Preenche os arrays nomeados com os órfãos a remover e os -debug mantidos.
+_collect_orphans() {
+  local -n _co_remove="$1" _co_keep="$2"
+  local -a all=()
+  mapfile -t all < <(pacman -Qdtq 2>/dev/null || true)
+  mapfile -t _co_keep < <(orphan_debug_packages_to_keep "${all[@]}")
+  _co_remove=()
+  local p
+  for p in "${all[@]}"; do
+    array_contains "$p" "${_co_keep[@]}" || _co_remove+=("$p")
+  done
+}
+
 cleanup_orphans() {
   local max_rounds="${ORPHAN_CLEANUP_MAX_ROUNDS:-5}"
   [[ "$max_rounds" =~ ^[0-9]+$ ]] && (( max_rounds > 0 )) || max_rounds=5
 
-  local round=1 removed_any=0
-  local -a orphans=()
+  local round=1 removed_any=0 kept_logged=0
+  local -a orphans=() kept=()
 
   while (( round <= max_rounds )); do
-    mapfile -t orphans < <(pacman -Qdtq 2>/dev/null || true)
+    _collect_orphans orphans kept
+    if (( ${#kept[@]} > 0 && ! kept_logged )); then
+      log "  Mantidos (símbolos de debug de pacote instalado; ORPHAN_KEEP_DEBUG=1): ${kept[*]}"
+      kept_logged=1
+    fi
 
     if (( ${#orphans[@]} == 0 )); then
       if (( removed_any == 0 )); then
@@ -540,7 +596,7 @@ cleanup_orphans() {
     (( round++ ))
   done
 
-  mapfile -t orphans < <(pacman -Qdtq 2>/dev/null || true)
+  _collect_orphans orphans kept
   if (( ${#orphans[@]} > 0 )); then
     log "  Aviso: ainda há órfãos após ${max_rounds} rodada(s): ${orphans[*]}"
     log "  Remediação: rode novamente ou revise manualmente com pacman -Qdtq"

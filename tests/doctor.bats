@@ -584,7 +584,7 @@ _mock_coredumpctl() {
   _mock_coredumpctl "$crash"$'\n'"$crash"$'\n'"$crash" "$crash"
   run doctor_recurrent_coredumps
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Artefato de build do cargo"* ]]
+  [[ "$output" == *"Build local ou de teste"* ]]
   [[ "$output" == *"app-874eccf6a459cdbb (3x)"* ]]
   [[ "$output" != *"Crash recorrente ativo"* ]]
 }
@@ -597,9 +597,21 @@ _mock_coredumpctl() {
   ! coredump_path_is_dev_artifact /usr/lib/target/foo
 }
 
+@test "coredump_path_is_dev_artifact: executável em diretório temporário, exceto AppImage" {
+  coredump_path_is_dev_artifact /tmp/bitter-weston/usr/bin/weston
+  coredump_path_is_dev_artifact /var/tmp/build/app
+  TMPDIR=/run/user/1000/tmp coredump_path_is_dev_artifact /run/user/1000/tmp/x/bin
+  ! coredump_path_is_dev_artifact /tmp/.mount_EdenAb12/usr/bin/eden
+  TMPDIR=/run/user/1000/tmp
+  ! coredump_path_is_dev_artifact /run/user/1000/tmp/.mount_X/AppRun
+  ! coredump_path_is_dev_artifact /tmp/appimage_extracted_aaa/hub
+  ! coredump_path_is_dev_artifact /usr/bin/weston
+  ! coredump_path_is_dev_artifact /tmpfoo/bin/x
+}
+
 @test "recurrent_coredumps: crashes antigos sem ocorrência recente => ok" {
   QUIET=0 LOG_FILE=/dev/null
-  local crash="Tue 2026-07-21 19:44:48 -03 3167135 0 0 SIGTRAP inaccessible /tmp/e/hub -"
+  local crash="Tue 2026-07-21 19:44:48 -03 3167135 0 0 SIGTRAP inaccessible /opt/e/hub -"
   _mock_coredumpctl "$crash"$'\n'"$crash"$'\n'"$crash" ""
   run doctor_recurrent_coredumps
   [ "$status" -eq 0 ]

@@ -119,7 +119,7 @@ if (( ${ENABLE_CUSTOM_TOOLS:-0} )); then
 fi
 unset _p
 
-TOTAL_STEPS="$(count_effective_steps)"   # lib/catalog.sh — total p/ barra de progresso
+plan_progress_total               # lib/catalog.sh — TOTAL_STEPS/PREDICTED_SKIPS p/ barra de progresso
 export TOTAL_STEPS
 
 setup_logging                     # lib/json.sh — define RUN_ID/LOG_FILE, rotaciona, abre run

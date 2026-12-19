@@ -158,7 +158,7 @@ Limpar cache de build do AUR|cleanup|aur,cache|mutating|120||cleanup_aur_cache|R
 Limpar temp dirs de plugins do Codex|cleanup|codex,cache|mutating|120||cleanup_codex_plugin_tmp|Remove temp dirs git-* e stagings marketplace-upgrade-*/marketplace-plugin-source-* que o Codex vaza em ~/.codex a cada refresh de marketplace, mantendo os mais novos que CODEX_TMP_KEEP_DAYS.
 Limpar Pythons do uv superados|cleanup|python,uv,cache|mutating|120|uv,jq|cleanup_uv_python_superseded|Desinstala os patches de Python do uv que `uv python upgrade` deixou para trás (há patch mais novo do mesmo minor), mantendo o alvo de cada link de minor e qualquer patch citado num pyvenv.cfg das ferramentas uv, do pipx ou de UV_PYTHON_SCAN_DIRS.
 Limpar snapshots full-upgrade antigos|cleanup|snapshot,sudo|mutating|1800||cleanup_old_snapshots|Remove snapshots antigos criados pelo full-upgrade mantendo SNAPSHOT_KEEP.
-Remover pacotes órfãos|cleanup|pacman,sudo|mutating|120||cleanup_orphans|Remove pacotes órfãos somente com confirmação ou --yes.
+Remover pacotes órfãos|cleanup|pacman,sudo|mutating|120||cleanup_orphans|Remove pacotes órfãos somente com confirmação ou --yes; mantém o pacote -debug (símbolos do makepkg) enquanto o pacote base estiver instalado (ORPHAN_KEEP_DEBUG=1).
 Verificar arquivos .pacnew/.pacsave|packages|pacman,config,repair,sudo|read|30||check_pacnew_files|Lista arquivos pendentes e, com AUTO_MERGE_PACNEW=1, mescla casos seguros fora de doctor/dry-run/no-repair.
 Limpar symlinks quebrados (~/.local/bin)|cleanup|local-bin|mutating|30||cleanup_broken_symlinks_local_bin|Remove symlinks quebrados em ~/.local/bin.
 Limpar journal do sistema|cleanup|journal,sudo|mutating|60||cleanup_journal|Executa vacuum do journal mantendo limites de tempo e tamanho.
@@ -226,6 +226,47 @@ count_effective_steps() {
     ((total++))
   done < <(step_catalog)
   printf '%d' "$total"
+}
+
+# Lista (um por linha) os steps planejados cuja dependência de comando do
+# catálogo já falta antes do run. run_step os pula com "cmd-ausente", então
+# descontá-los do total desde o início evita que o denominador da barra encolha
+# a cada skip dinâmico — o run de 2026-12-18 começou em [1/186] e terminou em
+# [/156], com a porcentagem saltando. Usa dep_satisfied, o mesmo teste do
+# run_step, para que previsão e execução não divirjam.
+predict_dependency_skips() {
+  local name category tags effect timeout cmd_deps func_name desc dep
+  local -a deps=()
+  while IFS='|' read -r name category tags effect timeout cmd_deps func_name desc; do
+    [[ -n "$name" && -n "$cmd_deps" ]] || continue
+    _step_skip_requested "$name" && continue
+    IFS=',' read -ra deps <<<"$cmd_deps"
+    for dep in "${deps[@]}"; do
+      dep="${dep#"${dep%%[![:space:]]*}"}"
+      dep="${dep%"${dep##*[![:space:]]}"}"
+      if [[ -n "$dep" ]] && ! dep_satisfied "$dep"; then
+        printf '%s\n' "$name"
+        break
+      fi
+    done
+  done < <(step_catalog)
+}
+
+# Define TOTAL_STEPS e PREDICTED_SKIPS no processo pai (não chamar em $(...)).
+plan_progress_total() {
+  local total predicted
+  total="$(count_effective_steps)"
+  predicted="$(predict_dependency_skips)"
+  PREDICTED_SKIPS="$predicted"
+  if [[ -n "$predicted" ]]; then
+    total=$((total - $(grep -c . <<<"$predicted")))
+  fi
+  # shellcheck disable=SC2034  # lido por step_start/step_skip (lib/core.sh)
+  TOTAL_STEPS="$total"
+}
+
+_step_skip_predicted() {
+  [[ -n "${PREDICTED_SKIPS:-}" ]] && grep -qxF -- "$1" <<<"$PREDICTED_SKIPS"
 }
 
 catalog_has_token() {
