@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.14.1] - 2026-12-19
 ### Corrigido
 
 - O standalone (o que o pacote do AUR instala) não tinha a correção da barra
