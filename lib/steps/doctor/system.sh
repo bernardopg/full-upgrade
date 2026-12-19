@@ -758,10 +758,27 @@ coredump_group_by_executable() {
 # `cargo test` é o ciclo normal de desenvolvimento, não defeito da máquina; e o
 # nome leva o hash do build (bitter_ui-874eccf6a459cdbb), então cada rebuild
 # vira um "programa" novo. Vira nota informativa, nunca TODO.
+#
+# Executável em diretório temporário (/tmp, /var/tmp, $TMPDIR) também: nada
+# instalado roda de lá, só builds e harnesses de teste. O run de 2026-12-18
+# acusou "crash recorrente: weston" por /tmp/bitter-weston/usr/bin/weston, um
+# weston headless compilado para os testes do Bitter Browser; pôr "weston" em
+# COREDUMP_IGNORE_EXE (que casa só o nome) esconderia também o weston do
+# sistema. Exceção: AppImage instalado roda de /tmp, montado em /tmp/.mount_*
+# ou extraído em /tmp/appimage_extracted_* (APPIMAGE_EXTRACT_AND_RUN), então o
+# crash dele continua contando.
 coredump_path_is_dev_artifact() {
   case "$1" in
     */target/debug/* | */target/release/* | */target/*/debug/* | */target/*/release/*) return 0 ;;
   esac
+  local tmp="${TMPDIR%/}" dir
+  for dir in /tmp /var/tmp ${tmp:+"$tmp"}; do
+    [[ "$1" == "$dir"/* ]] || continue
+    case "${1#"$dir"/}" in
+      .mount_* | appimage_extracted_*) return 1 ;;
+    esac
+    return 0
+  done
   return 1
 }
 
@@ -838,7 +855,7 @@ doctor_recurrent_coredumps() {
   fi
 
   if [[ -n "$dev" ]]; then
-    log "  Artefato de build do cargo (target/; crash de teste/debug, sem TODO): ${dev}"
+    log "  Build local ou de teste (target/, /tmp; sem TODO): ${dev}"
   fi
 
   if [[ -n "$stale" ]]; then

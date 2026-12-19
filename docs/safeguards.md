@@ -23,6 +23,10 @@ o que o full-upgrade faz e por quê.
 
 - **Órfãos recursivos:** `pacman -Qdtq` é repetido após cada remoção, para pegar
   dependências que só viram órfãs depois (até `ORPHAN_CLEANUP_MAX_ROUNDS`).
+- **Pacotes `-debug` do AUR:** o pacote de símbolos que o makepkg gera e o
+  yay/paru instala como dependência não sai como órfão enquanto o pacote base
+  estiver instalado (`ORPHAN_KEEP_DEBUG`); sem isso, cada rebuild o reinstalava
+  e o run seguinte o removia.
 - **AUR com falha de compilação:** um pacote que falhou no `build()` não é
   recompilado de novo no mesmo run; erro de compilação é determinístico.
 - **Mirrorlist:** se `reflector`/`rate-mirrors` falha, o backup só é restaurado

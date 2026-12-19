@@ -95,6 +95,7 @@ MIRROR_TOOL|enum|auto,reflector,rate-mirrors,none|[Pacotes] Ferramenta de refres
 MIRROR_MAX_AGE_DAYS|int||[Pacotes] Pula refresh se a mirrorlist tem menos de N dias (0 = sempre)
 FULL_UPGRADE_AUR_IGNORE|list||[Pacotes] Pacotes AUR fora do upgrade (espaço ou vírgula)
 ORPHAN_CLEANUP_MAX_ROUNDS|int||[Pacotes] Rodadas máximas na remoção de órfãos recursivos
+ORPHAN_KEEP_DEBUG|bool||[Pacotes] Manter o pacote -debug (símbolos do makepkg) enquanto o pacote base estiver instalado
 COREDUMP_KEEP_DAYS|int||[Limpeza] Retenção de dumps em /var/lib/systemd/coredump (dias)
 CODEX_TMP_KEEP_DAYS|int||[Limpeza] Retenção de temp dirs git-* em ~/.codex/.tmp (dias)
 UV_PYTHON_SCAN_DIRS|list||[Limpeza] Árvores com venvs que podem prender um Python do uv (espaço ou vírgula)
