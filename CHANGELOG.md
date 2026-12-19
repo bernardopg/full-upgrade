@@ -3,6 +3,8 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [4.14.0] - 2026-12-19
 ### Corrigido
 
 - `Remover pacotes órfãos` não remove mais o pacote `-debug` que o makepkg
