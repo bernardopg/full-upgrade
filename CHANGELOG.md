@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Corrigido
+
+- O standalone (o que o pacote do AUR instala) não tinha a correção da barra
+  de progresso da 4.14.0: o fluxo principal do `build.sh` seguia chamando
+  `count_effective_steps`, e o total continuava encolhendo de 186 para 155.
+  Um teste agora exige que toda função chamada no fluxo principal do
+  `full-upgrade.sh` também seja chamada pelo standalone.
+- `Doctor: crashes recorrentes (coredump)` reconhece o binário de teste do
+  cargo também quando o `build-dir` fica fora de `target/` (por exemplo
+  `/mnt/devcache/cargo-build/<hash>/debug/build/<crate>/<hash>/out/`).
 
 ## [4.14.0] - 2026-12-19
 ### Corrigido

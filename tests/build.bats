@@ -72,3 +72,19 @@ setup() {
   inner="$(awk 'FNR > 1 && /^#!\/usr\/bin\/env bash$/' "${ROOT}"/lib/*.sh "${ROOT}"/lib/steps/*.sh "${ROOT}"/lib/steps/*/*.sh "${ROOT}"/steps.d/*.sh | wc -l)"
   [ "$(grep -c '^#!/usr/bin/env bash$' "$OUT")" -eq $(( inner + 1 )) ]
 }
+
+# Regressão: o standalone (o que o AUR instala) tem o próprio fluxo principal,
+# escrito no heredoc MAIN do build.sh. A v4.14.0 trocou o cálculo do total da
+# barra no full-upgrade.sh por plan_progress_total, mas o build.sh seguiu com
+# count_effective_steps, e o pacote do AUR saiu sem a correção. Toda chamada
+# de função solta no fluxo principal do entrypoint tem de existir no standalone.
+@test "build: standalone chama as mesmas funções do fluxo principal do entrypoint" {
+  local fn missing=""
+  while read -r fn; do
+    # Só funções do projeto; builtins como cd/export ficam de fora.
+    grep -rqE "^${fn}\(\)" "${ROOT}/lib" || continue
+    grep -qE "^${fn}( |;|\$)" "${ROOT}/build.sh" || missing+=" ${fn}"
+  done < <(sed -n '/^# ── Fluxo principal/,$p' "${ROOT}/full-upgrade.sh" \
+    | grep -oE '^[a-z_]+( |$)' | tr -d ' ' | sort -u)
+  [ -z "$missing" ] || { echo "fora do build.sh:${missing}"; false; }
+}

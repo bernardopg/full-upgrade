@@ -759,6 +759,12 @@ coredump_group_by_executable() {
 # nome leva o hash do build (bitter_ui-874eccf6a459cdbb), então cada rebuild
 # vira um "programa" novo. Vira nota informativa, nunca TODO.
 #
+# Com `build-dir` no ~/.cargo/config.toml, o binário de teste sai fora do
+# target/ (aqui, /mnt/devcache/cargo-build/<hash>/debug/build/<crate>/<hash>/out/),
+# então o layout do cargo dentro do perfil (deps/ e build/<crate>/…/out/) também
+# identifica o artefato. O run de 2026-12-19 viu bitter_ui-40e7cd428eb55e9a 2x
+# por esse caminho; no 3º crash viraria TODO.
+#
 # Executável em diretório temporário (/tmp, /var/tmp, $TMPDIR) também: nada
 # instalado roda de lá, só builds e harnesses de teste. O run de 2026-12-18
 # acusou "crash recorrente: weston" por /tmp/bitter-weston/usr/bin/weston, um
@@ -770,6 +776,7 @@ coredump_group_by_executable() {
 coredump_path_is_dev_artifact() {
   case "$1" in
     */target/debug/* | */target/release/* | */target/*/debug/* | */target/*/release/*) return 0 ;;
+    */debug/deps/* | */release/deps/* | */debug/build/*/out/* | */release/build/*/out/*) return 0 ;;
   esac
   local tmp="${TMPDIR%/}" dir
   for dir in /tmp /var/tmp ${tmp:+"$tmp"}; do

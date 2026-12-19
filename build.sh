@@ -133,7 +133,7 @@ if (( ${ENABLE_CUSTOM_TOOLS:-0} )); then
     source "$_p"
   done
 fi
-TOTAL_STEPS="$(count_effective_steps)"; export TOTAL_STEPS
+plan_progress_total; export TOTAL_STEPS
 setup_logging
 print_banner
 run_all_steps

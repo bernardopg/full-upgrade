@@ -597,6 +597,14 @@ _mock_coredumpctl() {
   ! coredump_path_is_dev_artifact /usr/lib/target/foo
 }
 
+@test "coredump_path_is_dev_artifact: build-dir do cargo fora de target/" {
+  coredump_path_is_dev_artifact /mnt/devcache/cargo-build/f2/d0091807d848f1/debug/build/bitter-ui/40e7cd428eb55e9a/out/bitter_ui-40e7cd428eb55e9a
+  coredump_path_is_dev_artifact /mnt/devcache/cargo-build/f2/d0091807d848f1/release/deps/app-0123456789abcdef
+  coredump_path_is_dev_artifact /mnt/devcache/cargo-build/ab/cd/x86_64-unknown-linux-gnu/debug/deps/x-0123
+  ! coredump_path_is_dev_artifact /usr/lib/debug/usr/bin/foo.debug
+  ! coredump_path_is_dev_artifact /opt/app/release/bin/app
+}
+
 @test "coredump_path_is_dev_artifact: executável em diretório temporário, exceto AppImage" {
   coredump_path_is_dev_artifact /tmp/bitter-weston/usr/bin/weston
   coredump_path_is_dev_artifact /var/tmp/build/app
