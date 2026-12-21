@@ -4,6 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.15.0] - 2026-12-21
 ### Adicionado
 
 - O filtro `--only upstream` reúne as etapas de ipsw, Hostinger CLI,
