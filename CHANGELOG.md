@@ -4,6 +4,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- O filtro `--only upstream` reúne as etapas de ipsw, Hostinger CLI,
+  rcodesign, Lightpanda, xtool, x86sim e UxPlay git. O x86sim só atualiza
+  após duas confirmações de que todos os dispositivos estão desligados.
+- A documentação do hub MCP explica a reconciliação opcional com o T3 Code.
+
+### Corrigido
+
+- A revisão no terminal reserva quatro linhas por alteração para evitar
+  que o rodapé cubra os últimos valores.
+- O tray confere as versões locais do Artcraft e preserva pendências
+  de uma execução completa após uma atualização parcial sem alertas.
+- O pip resolve pytest e coverage junto com pytest-cov. O diagnóstico
+  de skills identifica bloqueios da auditoria de segurança.
+
 ## [4.14.1] - 2026-12-19
 ### Corrigido
 

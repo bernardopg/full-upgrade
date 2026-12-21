@@ -140,6 +140,7 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | `OLLAMA_MODELS_UPDATE` | `0` | `1` renova os modelos baixados do Ollama (`ollama pull` só traz as camadas que mudaram, mas um modelo pode ter dezenas de GB). |
 | `MCP_AUTO_UPDATE` | `0` | `1` renova o cache uv dos servidores MCP uvx. |
 | `MCP_HUB_RENDER` | `1` | Realinha as configs MCP de todos os harnesses ao hub `mcp/servers.json` do claude-env. |
+| Integração opcional do T3 Code | desativada | Se o renderer do claude-env aceitar `~/.config/claude-env/t3-mcp-webhook`, a etapa do hub solicita uma reconciliação assíncrona. O T3 confirma a leitura do cadastro global em `~/.local/state/claude-env/t3-verified`. A entrega do evento pode anteceder a confirmação. |
 | `HEADROOM_MEMORY_SYNC` | `1` | Depois do hub MCP, roda o `agent-memory-sync` do claude-env: um store de memória Headroom por repositório em todos os harnesses (remove hooks `headroom init hook ensure`, estaciona perfis `init-*`, mantém `headroom_memory` no wrapper `headroom-memory-mcp`, liga os stores do proxy a `<repo>/.headroom`). `0` deixa só o `Doctor: memória Headroom` (`--check`). |
 | `AGENT_MEMORY_SYNC_BIN` | auto | Caminho do `agent-memory-sync` (vazio: `~/.local/bin` ou `$CLAUDE_ENV_DIR/scripts`). |
 | `CLAUDE_ENV_DIR` | `~/claude-env` | Repositório claude-env (hub MCP e renderer). |
@@ -207,3 +208,28 @@ também aponta chaves com cara de erro de digitação e sugere a correta.
 | --- | --- | --- |
 | `FULL_UPGRADE_REPO` | `bernardopg/full-upgrade` | Origem das releases. |
 | `FULL_UPGRADE_UPDATE_CHANNEL` | `release` | `release` ou `main`. |
+
+## Ferramentas instaladas diretamente do upstream
+
+As sete etapas entram na execução normal. Para rodar só esse grupo com as verificações
+do FU, use `full-upgrade --only upstream`. Para excluir uma, use o nome completo,
+por exemplo `--skip "Atualizar x86sim"`. As etapas não instalam ferramentas ausentes.
+
+| Ferramenta | Origem e condição de atualização |
+| --- | --- |
+| ipsw, Hostinger CLI, rcodesign | Releases estáveis de `blacktop/ipsw`, `hostinger/api-cli` e `indygreg/apple-platform-rs` para Linux x86_64 em `~/.local/bin`. |
+| Lightpanda | `lightpanda-io/browser` no canal instalado. O nightly é comparado por SHA-256, inclusive no link para o devcache. |
+| xtool | A instalação em `~/.local/lib/omarchy-apple-dev` acompanha `x86sim/xtool`, branch `omarchy-platforms`. Só avança em linha direta. O build usa a toolchain Swift do x86sim-dev e patchelf. O diretório anterior é preservado. |
+| x86sim | Usa o atualizador nativo. Confere duas vezes o JSON de dispositivos, antes da consulta e imediatamente antes da atualização. Todos precisam estar desligados, sem processos, inicializações, relógios ativos ou reservas. Estado desconhecido impede a troca. O FU não desliga aparelhos nem altera limites. |
+| UxPlay | Para `uxplay-git` com paru, compara a revisão instalada com HEAD de `FDH2/UxPlay` mesmo com `DEVEL_UPDATE=0`. Respeita `FULL_UPGRADE_AUR_IGNORE`, recompila quando necessário e confere a revisão resultante. |
+
+Os downloads de releases exigem o digest SHA-256 publicado pelo GitHub e a validação
+de versão antes da troca atômica. A cópia anterior fica em
+`~/.local/state/full-upgrade/upstream/<nome>.previous`. Para o x86sim, confira
+`x86sim check` após mudança do tradutor. A pré-tradução AOT é separada da atualização.
+
+A etapa Go acompanha o módulo instalado em GOPATH/bin, incluindo shfmt e
+golangci-lint/v2. Mudanças de versão principal que trocam o caminho do módulo
+exigem migração explícita. A etapa pip do usuário resolve pytest, coverage e
+pytest-cov juntos quando pytest-cov é pacote de nível superior e nenhum dos
+três está em `FULL_UPGRADE_PIP_USER_IGNORE`.

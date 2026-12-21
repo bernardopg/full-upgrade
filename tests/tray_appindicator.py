@@ -45,7 +45,7 @@ ctx = dict(json=json, datetime=datetime, textwrap=textwrap,
            ICON_CACHE_DIR=tempfile.mkdtemp(), _icon_color_probe=None,
            # Pixbuf e Image devolvem o caminho do SVG para o teste conferir o arquivo.
            GdkPixbuf=SimpleNamespace(Pixbuf=SimpleNamespace(new_from_file_at_size=lambda path, w, h: path)),
-           GLib=SimpleNamespace(Error=Exception),
+           GLib=SimpleNamespace(timeout_add_seconds=lambda *args: None, Error=Exception),
            Gtk=SimpleNamespace(Menu=Item, ImageMenuItem=Item, SeparatorMenuItem=Item,
                                Image=SimpleNamespace(new_from_pixbuf=lambda pixbuf: pixbuf),
                                main_quit=lambda: None),
@@ -81,7 +81,7 @@ def timeout(*args, **kwargs):
     raise subprocess.TimeoutExpired('full-upgrade', 300)
 ctx.update(subprocess=SimpleNamespace(run=timeout, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired),
            threading=SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)),
-           GLib=SimpleNamespace(idle_add=lambda fn, *args: fn(*args)),
+           GLib=SimpleNamespace(timeout_add_seconds=lambda *args: None, idle_add=lambda fn, *args: fn(*args)),
            load_state=lambda: data, apply_state=lambda value: None,
            desktop_notify=lambda *args: notices.append(args))
 ctx['refresh'](True, True)
@@ -154,8 +154,8 @@ print('Tray: plural, package lines, breakdown and in-place relative labels OK')
 # Atomic writes by an external runner update the menu without a network probe.
 applied = []
 ctx.update(STATE_FILE='/tmp/state.json', checking=False,
-           load_state=lambda: dict(data, state='running'), apply_state=applied.append,
-           GLib=SimpleNamespace(idle_add=lambda fn, *args: fn(*args)))
+           load_state=lambda: dict(data, state='running'), apply_state=lambda value: (applied.append(value), ctx["rebuild_menu"](value)),
+           GLib=SimpleNamespace(timeout_add_seconds=lambda *args: None, idle_add=lambda fn, *args: fn(*args)))
 file = SimpleNamespace(get_path=lambda: '/tmp/state.json')
 ctx['state_file_changed'](None, file, None, None)
 assert applied[-1]['state'] == 'running'
@@ -225,3 +225,16 @@ assert notices[-1][1] == '1 item precisa de revisão.', notices[-1]
 ctx['transition_notify']({'state': 'attention', 'prev_state': 'idle', 'todo': 3})
 assert notices[-1][1] == '3 itens precisam de revisão.', notices[-1]
 print('Tray: notification plurals OK')
+
+
+ctx["Gtk"].Menu = Item
+# Três trocas rápidas precisam manter os widgets vivos até o timeout.
+ctx["_previous_menus"].clear()
+ctx["_menu_key"] = None
+timers = []
+ctx["GLib"].timeout_add_seconds = lambda delay, fn: timers.append((delay, fn))
+for count in range(3):
+    ctx["rebuild_menu"]({"state": "updates", "repo": count})
+assert len(ctx["_previous_menus"]) == 3 and len(timers) == 1
+assert timers[0][1]() is False
+assert ctx["_previous_menus"] == [menus[-1]]

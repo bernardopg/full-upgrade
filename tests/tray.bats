@@ -939,3 +939,26 @@ PY
   [ "${lines[7]}" = "low|full-upgrade: sistema atualizado|Tudo em dia." ]
   [ "${#lines[@]}" -eq 8 ]
 }
+
+@test "cache Artcraft retira somente versões comprovadamente instaladas" {
+  export ARTCRAFT_DIR="$BATS_TEST_TMPDIR"
+  echo '[{"app":"designcraft","version":"v0.23.0"}]' > "$ARTCRAFT_DIR/installation.json"
+  run tray_prune_artcraft '["designcraft v0.22.0 -> v0.23.0","designcraft v0.23.0 -> v0.24.0","outro"]'
+  [ "$output" = $'1\t["designcraft v0.23.0 -> v0.24.0", "outro"]' ]
+  echo '{' > "$ARTCRAFT_DIR/installation.json"
+  run tray_prune_artcraft '["designcraft v0.22.0 -> v0.23.0"]'
+  [ "$status" -ne 0 ]
+}
+
+@test "tray: --only limpo não apaga falhas de um ciclo anterior" {
+  LOG_DIR="$BATS_TEST_TMPDIR"
+  local previous="$LOG_DIR/full-upgrade-20261221-015201-1.jsonl"
+  local partial="$LOG_DIR/full-upgrade-20261221-020347-2.jsonl"
+  printf '%s\n' '{"event":"run_start","scope":"filtrado"}' '{"event":"summary","fail":0}' > "$partial"
+  [ "$(tray_latest_completed_real_jsonl)" = "$partial" ]
+  printf '%s\n' '{"event":"run_start","scope":"resume"}' '{"event":"summary","fail":1}' > "$previous"
+  touch -d '1 hour ago' "$previous"
+  [ "$(tray_latest_completed_real_jsonl)" = "$previous" ]
+  sed -i '1a{"event":"step","status":"fail"}' "$partial"
+  [ "$(tray_latest_completed_real_jsonl)" = "$partial" ]
+}

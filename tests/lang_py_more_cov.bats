@@ -68,3 +68,15 @@ esac'
   run update_uv_tools
   [ "$status" -eq 4 ]
 }
+
+@test "pip --user: resolve pytest e coverage com a folha pytest-cov sem subir outras dependências" {
+  stub_script python 'case "$*" in
+    *--not-required*) echo "[{\"name\":\"pytest-cov\"}]" ;;
+    *--outdated*) echo "[{\"name\":\"coverage\"},{\"name\":\"pytest\"},{\"name\":\"pluggy\"}]" ;;
+    *"pip install"*) echo "$*" ;;
+    *) exec python3 "$@" ;;
+  esac'
+  FULL_UPGRADE_PIP_USER_IGNORE="" run update_pip_user
+  [[ "$output" == *"--upgrade pytest-cov coverage pytest"* ]]
+  [[ "$output" != *"pluggy"* ]]
+}

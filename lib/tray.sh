@@ -189,7 +189,7 @@ tray_relative_time() {
 # enquanto ele ainda não escreveu summary, para o tray não "esquecer" pendências
 # do último Doctor/upgrade durante a execução de outro comando.
 tray_latest_completed_real_jsonl() {
-  local f
+  local f first filtered=""
   while IFS= read -r f; do
     [[ -r "$f" ]] || continue
     # Predicado compartilhado com --history e --report (lib/json.sh): antes cada
@@ -197,9 +197,22 @@ tray_latest_completed_real_jsonl() {
     # decidia.
     jsonl_is_dry_run "$f" && continue
     grep -q '"event":"summary"' "$f" 2>/dev/null || continue
+    # Um --only bem-sucedido não comprova a resolução das falhas do
+    # sistema. Use o último ciclo completo/resume como referência. Preserve
+    # um erro novo no filtro e o resultado parcial se for o único histórico.
+    IFS= read -r first < "$f" || first=""
+    if [[ "$first" == *'"scope":"filtrado"'* ]] &&
+       ! grep -Eq '"event":"step".*"status":"(warn|todo|fail)"' "$f"; then
+      [[ -n "$filtered" ]] || filtered="$f"
+      continue
+    fi
     printf '%s\n' "$f"
     return 0
   done < <(jsonl_files_newest_first)
+  if [[ -n "$filtered" ]]; then
+    printf '%s\n' "$filtered"
+    return 0
+  fi
   return 1
 }
 
@@ -538,6 +551,36 @@ _tray_notify_transition() {
 
 # Contagem e lista Artcraft do estado anterior, separadas por TAB, para quando
 # a consulta falha. Sem estado legível: 0 e lista vazia.
+# A checagem em cache não consulta o GitHub. Só descarta uma versão
+# comprovadamente instalada pelo manifesto local da suíte.
+tray_prune_artcraft() {
+  python3 - "${1:-[]}" "${ARTCRAFT_DIR:-$HOME/development/artcraft}/installation.json" <<'PYCRAFT'
+import json, re, sys
+try:
+    with open(sys.argv[2], encoding="utf-8") as src:
+        installed = {app["app"]: app["version"] for app in json.load(src)}
+    items = json.loads(sys.argv[1])
+    if not isinstance(items, list):
+        sys.exit(1)
+except (OSError, ValueError, KeyError, TypeError):
+    sys.exit(1)
+
+def version(text):
+    if isinstance(text, str) and re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", text):
+        return tuple(map(int, text.lstrip("v").split(".")))
+
+def applied(item):
+    parts = item.split() if isinstance(item, str) else []
+    if len(parts) != 4 or parts[2] != "->":
+        return False
+    have, want = version(installed.get(parts[0])), version(parts[3])
+    return have and want and have >= want
+
+kept = [item for item in items if not applied(item)]
+print(len(items) - len(kept), json.dumps(kept), sep="\t")
+PYCRAFT
+}
+
 tray_previous_artcraft() {
   local file="$1" n=0 list='[]'
   if [[ -r "$file" ]]; then
@@ -638,6 +681,15 @@ tray_check_now() {
       aur_json="$pruned"; aur=$(( aur > removed ? aur - removed : 0 ))
     fi
     updates=$(tray_total_updates "$repo" "$aur" "$flatpak" "$artcraft")
+  fi
+
+  if (( (cached || artcraft_stale) && artcraft > 0 )); then
+    local dropped remaining
+    if IFS=$'\t' read -r dropped remaining < <(tray_prune_artcraft "$artcraft_json") && [[ "$dropped" =~ ^[0-9]+$ ]]; then
+      artcraft_json="$remaining"
+      artcraft=$(( artcraft > dropped ? artcraft - dropped : 0 ))
+      updates=$(tray_total_updates "$repo" "$aur" "$flatpak" "$artcraft")
+    fi
   fi
 
   local state checked_at
@@ -1337,9 +1389,12 @@ def schedule_post_launch_refresh():
         data = load_state()
         if data.get("state") == "running":
             tracker["seen_running"] = True
-        refresh(True)
+        # O próprio FU publica início e fim. Não lance uma consulta de
+        # rede a cada dez segundos enquanto o lock estiver ocupado.
+        reload_cached_state()
         tracker["ticks_left"] -= 1
         if tracker["seen_running"] and data.get("state") != "running":
+            refresh(True)
             return False
         if not tracker["seen_running"] and tracker["ticks_left"] <= 174:
             return False
@@ -1506,7 +1561,6 @@ def reload_cached_state():
     # No network probe: another process has already published the result.
     data = load_state()
     apply_state(data)
-    rebuild_menu(data)
     return False
 
 
@@ -1711,7 +1765,15 @@ def rebuild_menu(data):
     menu.show_all()
     indicator.set_menu(menu)
     _previous_menus.append(menu)
-    del _previous_menus[:-2]
+    # Mais de duas trocas podem ocorrer no mesmo ciclo do GLib. Espere
+    # o dbusmenu terminar a serialização antes de liberar os widgets.
+    if len(_previous_menus) == 2:
+        GLib.timeout_add_seconds(5, release_old_menus)
+
+
+def release_old_menus():
+    del _previous_menus[:-1]
+    return False
 
 
 def refresh_relative_labels(data=None):

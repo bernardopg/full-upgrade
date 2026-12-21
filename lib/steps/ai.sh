@@ -607,7 +607,12 @@ update_agent_skills() {
   fi
 
   if (( rc != 0 )); then
-    log "  Falha ao atualizar agent skills (rede/registro indisponível)."
+    if [[ "$output" == *SKILLS_AUDIT_BLOCKED* ]]; then
+      STEP_REASON="skills CLI bloqueou a atualização por achados críticos de segurança (SKILLS_AUDIT_BLOCKED)"
+    else
+      STEP_REASON="skills CLI falhou (rc=${rc})"
+    fi
+    log "  ${STEP_REASON}"
     return "$RC_WARN"
   fi
 

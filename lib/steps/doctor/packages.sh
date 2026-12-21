@@ -400,9 +400,10 @@ _manual_apps_has_step() {
       [[ -r "${ARTCRAFT_DIR:-$HOME/development/artcraft}/${marker%-cli}/installation.json" ]] ;;
     pdfcraft|pdfcraft-cli|effectcraft|effectcraft-cli|designcraft|designcraft-cli)
       [[ -r "${ARTCRAFT_DIR:-$HOME/development/artcraft}/${marker%-cli}/installation.json" ]] ;;
+    ipsw|hostinger|rcodesign|lightpanda|xtool|x86sim) return 0 ;;
     droid|snyk|zap|zap.sh|zaproxy|rtk|tokensave|openclaw) return 0 ;;
     hermes|ollama|claude|claude-code|opencode|OpenCode|antigravity|antigravity-ide) return 0 ;;
-    uv|copilot|kimi|gk|gitkraken|coderabbit|cr) return 0 ;;
+    uv|copilot|goose|kimi|gk|gitkraken|coderabbit|cr) return 0 ;;
     kiro-cli|kiro-cli-chat|kiro-cli-term) return 0 ;;
     grok|jcode|qodercli|qoderwake|kimchi|cua-driver) return 0 ;;
     kilo|mimo|pool|purple|android|android-cli|gitleaks|trufflehog|muse|muse-bin-[0-9]*|cloudflared) return 0 ;;
@@ -437,7 +438,7 @@ _manual_apps_kind() {
   fi
 
   case "$name" in
-    *.manual.*|*.manual-backup-*|*.manual_backup_*|*-original|*.orig|*.bak)
+    *.manual.*|*.manual-backup-*|*.manual_backup_*|*-original|*.orig|*.bak|*.bak-[0-9]*|*-backups-[0-9]*)
       printf 'backup' ;;
     sharkd|tshark)
       printf 'auxiliary' ;;

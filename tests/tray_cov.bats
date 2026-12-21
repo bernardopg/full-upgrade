@@ -140,6 +140,7 @@ zed 1-1 -> 2-1"
 }
 
 @test "tray_launch_full_upgrade e tray_view_log" {
+  local PAGER=less
   tray_self_bin() { echo /usr/bin/full-upgrade; }
   tray_run_in_terminal() { echo "term $*" >> "$STUB_LOG"; }
   tray_launch_full_upgrade --mode update

@@ -127,6 +127,13 @@ Atualizar spawn (OpenRouter)|ai|ai,spawn,update,network|mutating|180|spawn|updat
 Atualizar pool (Poolside)|ai|ai,pool,update,network|mutating|180|pool|update_pool|Atualiza a CLI pool (agente Poolside, self-download em ~/.local/bin) via pool update, que só baixa release nova.
 Atualizar cua-driver|tools|automation,cua,update,network|mutating|300|cua-driver|update_cua_driver|Atualiza o cua-driver (trycua, self-download em ~/.cua-driver) só quando check-update --json indica nova versão; também atualiza as skills.
 Atualizar purple (cliente SSH)|tools|purple,update,network|mutating|180|purple|update_purple|Atualiza o purple (cliente SSH de terminal, self-download em ~/.local/bin) via purple update, com checksum.
+Atualizar ipsw|tools|upstream,update,network|mutating|600|python3|update_ipsw|Atualiza ipsw pelo canal de origem da instalação.
+Atualizar Hostinger CLI|tools|upstream,update,network|mutating|600|python3|update_hostinger|Atualiza Hostinger CLI pelo canal de origem da instalação.
+Atualizar rcodesign|tools|upstream,update,network|mutating|600|python3|update_rcodesign|Atualiza rcodesign pelo canal de origem da instalação.
+Atualizar Lightpanda|tools|upstream,update,network|mutating|600|python3|update_lightpanda|Atualiza Lightpanda pelo canal de origem da instalação.
+Atualizar xtool|tools|upstream,update,network|mutating|1800|python3|update_xtool|Atualiza xtool pelo canal de origem da instalação.
+Atualizar x86sim|tools|upstream,update,network|mutating|600|python3|update_x86sim|Atualiza x86sim pelo canal de origem da instalação.
+Atualizar UxPlay git|tools|upstream,update,network|mutating|1800|python3|update_uxplay|Atualiza UxPlay git pelo canal de origem da instalação.
 Atualizar Android CLI|tools|android,update,network|mutating|900|android|update_android_cli|Atualiza a Android CLI (android update), as skills instaladas (android skills update --all) e os pacotes do Android SDK (android sdk update).
 Atualizar Herdr (core e app)|tools|herdr,update,network|mutating|300||update_herdr|Atualiza o herdr-core (herdr-core update, só com versão nova no manifest; terminais continuam) e o herdr-app (download com sha256 e troca atômica de ~/.local/share/herdr-app).
 Atualizar cloudflared|tools|cloudflared,update,network|mutating|180||update_cloudflared|Atualiza cópias do cloudflared fora de pacote (~/.9router/bin, ~/.local/bin) via cloudflared update; rc 11 do upstream significa atualizado.

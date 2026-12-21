@@ -93,6 +93,15 @@ try:
     data = json.load(sys.stdin)
 except Exception:
     data = []
+# pytest-cov é a folha, mas os dois comandos que ele usa também
+# precisam acompanhar o PyPI. Resolver os três na mesma transação.
+suite = {"pytest", "coverage", "pytest-cov"}
+if "pytest-cov" in leaves and not ignored.intersection(suite) and any(
+    norm(p.get("name", "")) in suite for p in data
+):
+    print("pytest-cov")
+    leaves.update(suite)
+    ignored.add("pytest-cov")
 for pkg in data:
     name = pkg.get("name")
     if not name:

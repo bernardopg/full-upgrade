@@ -125,3 +125,12 @@ setup() {
   update_agent_skills >/dev/null
   [ "$(cat "$BATS_TEST_TMPDIR/budgets" | tail -1)" = "30" ]
 }
+
+@test "update_agent_skills: bloqueio de segurança não é falha de rede" {
+  npx() { printf 'Error: [SKILLS_AUDIT_BLOCKED] find-skills\n'; return 1; }
+  local rc=0
+  update_agent_skills || rc=$?
+  [ "$rc" -eq "$RC_WARN" ]
+  [[ "$STEP_REASON" == *SKILLS_AUDIT_BLOCKED* ]]
+  [ ! -e "$(agent_skills_heads_file)" ]
+}

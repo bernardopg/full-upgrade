@@ -38,7 +38,11 @@ full-upgrade --tray --enable    # autostart (XDG + unit systemd do usuário)
 
 O estado fica em `~/.cache/system-upgrade/tray-state.json`. Uma fonte que
 falha (por exemplo, rate limit do GitHub na consulta Artcraft) mantém a
-contagem anterior e não congela as demais.
+contagem anterior e não congela as demais. O tray confere as versões em
+`installation.json` antes de repetir um aviso da suíte Artcraft em cache.
+Uma execução filtrada sem falhas ou avisos preserva a referência ao ciclo
+anterior. Assim, atualizar só um componente não apaga as pendências do Doctor.
+Se só houver execuções filtradas, o tray usa a mais recente disponível.
 
 ## Menu
 

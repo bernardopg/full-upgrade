@@ -75,9 +75,18 @@ _tui() { timeout 240 python3 -I "$PTY" "$CFG" "$@"; }
 }
 
 @test "tui pty: muitas alterações paginam a revisão" {
-  local -a keys=(2)
-  for _ in $(seq 1 40); do keys+=(' ' j); done
-  run _tui "${keys[@]}" s '\x1b[6~' j k '\x1b' q y
+  # Seis booleanos formam duas páginas em 30 linhas. A posição dos
+  # parâmetros de texto pode variar sem alterar o número de mudanças.
+  source "${FU_LIB}/tui.sh"
+  local keys="" kind count=0
+  while IFS='|' read -r _ kind _; do
+    if [[ "$kind" == bool ]]; then
+      keys+=" "
+      (( ++count == 6 )) && break
+    fi
+    keys+=j
+  done < <(tui_param_catalog)
+  LINES=30 TERM=xterm run _tui 2 "$keys" s '\x1b[6~' j k '\x1b' q y
   [ "$status" -eq 0 ]
   [[ "$output" == *"↑/↓ pagina"* ]]
 }

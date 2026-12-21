@@ -602,3 +602,10 @@ _ma_fake_home() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"(cópia embutida do 9router): 2026.11.1"* ]]
 }
+
+@test "inventário diferencia backups datados e clientes com atualizador" {
+  [ "$(_manual_apps_kind ios-sideload.bak-20261209)" = backup ]
+  [ "$(_manual_apps_kind config-backups-20261206)" = backup ]
+  [ "$(_manual_apps_kind goose)" = covered ]
+  [ "$(_manual_apps_kind recordly-1.4.0)" = candidate ]
+}

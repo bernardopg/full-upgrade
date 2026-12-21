@@ -640,6 +640,48 @@ run_all_steps() {
         step_skip "Atualizar purple (cliente SSH)" "purple não instalado"
     fi
 
+    if [[ -x "$HOME/.local/bin/ipsw" ]]; then
+        run_step "Atualizar ipsw" update_ipsw
+    else
+        step_skip "Atualizar ipsw" "instalação compatível ausente ou ignorada"
+    fi
+
+    if [[ -x "$HOME/.local/bin/hostinger" ]]; then
+        run_step "Atualizar Hostinger CLI" update_hostinger
+    else
+        step_skip "Atualizar Hostinger CLI" "instalação compatível ausente ou ignorada"
+    fi
+
+    if [[ -x "$HOME/.local/bin/rcodesign" ]]; then
+        run_step "Atualizar rcodesign" update_rcodesign
+    else
+        step_skip "Atualizar rcodesign" "instalação compatível ausente ou ignorada"
+    fi
+
+    if [[ -x "$HOME/.local/bin/lightpanda" ]]; then
+        run_step "Atualizar Lightpanda" update_lightpanda
+    else
+        step_skip "Atualizar Lightpanda" "instalação compatível ausente ou ignorada"
+    fi
+
+    if [[ -x "$HOME/.local/bin/xtool" ]]; then
+        run_step "Atualizar xtool" update_xtool
+    else
+        step_skip "Atualizar xtool" "instalação compatível ausente ou ignorada"
+    fi
+
+    if has x86sim; then
+        run_step "Atualizar x86sim" update_x86sim
+    else
+        step_skip "Atualizar x86sim" "instalação compatível ausente ou ignorada"
+    fi
+
+    if has paru && pacman -Q uxplay-git &>/dev/null && [[ " ${FULL_UPGRADE_AUR_IGNORE:-} " != *" uxplay-git "* ]]; then
+        run_step "Atualizar UxPlay git" update_uxplay
+    else
+        step_skip "Atualizar UxPlay git" "instalação compatível ausente ou ignorada"
+    fi
+
     if has android; then
         run_step "Atualizar Android CLI" update_android_cli
     else

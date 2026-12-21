@@ -1072,8 +1072,8 @@ tui_draw_review() {
   pad="$(printf '%*s' "$TUI_MARGIN" '')"
   tui_draw_header "salvar ${SYM_ARROW} revisão"
   w=$(( TUI_W - 8 )); (( w < 12 )) && w=12
-  # Cada alteração ocupa três linhas; reserva cabeçalho, contexto e rodapé.
-  per_page=$(( (TUI_ROWS - TUI_HEAD_H - 4) / 3 )); (( per_page < 1 )) && per_page=1
+  # Cada alteração ocupa quatro linhas (separador, chave e dois valores); reserva cabeçalho, contexto e rodapé.
+  per_page=$(( (TUI_ROWS - TUI_HEAD_H - 4) / 4 )); (( per_page < 1 )) && per_page=1
   (( TUI_REVIEW_TOP >= TUI_PENDING )) && TUI_REVIEW_TOP=$(( TUI_PENDING - 1 ))
   (( TUI_REVIEW_TOP < 0 )) && TUI_REVIEW_TOP=0
   end=$(( TUI_REVIEW_TOP + per_page )); (( end > TUI_PENDING )) && end=$TUI_PENDING
