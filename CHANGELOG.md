@@ -4,6 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.15.1] - 2026-12-22
 ### Corrigido
 
 - O Doctor identifica crashes recorrentes mesmo quando `TMPDIR` não está
