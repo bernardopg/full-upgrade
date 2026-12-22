@@ -605,6 +605,16 @@ _mock_coredumpctl() {
   ! coredump_path_is_dev_artifact /opt/app/release/bin/app
 }
 
+@test "coredump_path_is_dev_artifact: funciona com nounset e sem TMPDIR" {
+  (
+    unset TMPDIR
+    set -u
+    coredump_path_is_dev_artifact /tmp/build/app
+    ! coredump_path_is_dev_artifact /tmp/.mount_app123/app
+    ! coredump_path_is_dev_artifact /app/bin/gnome-network-displays
+  )
+}
+
 @test "coredump_path_is_dev_artifact: executável em diretório temporário, exceto AppImage" {
   coredump_path_is_dev_artifact /tmp/bitter-weston/usr/bin/weston
   coredump_path_is_dev_artifact /var/tmp/build/app

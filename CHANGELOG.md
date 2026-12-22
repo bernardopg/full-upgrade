@@ -4,6 +4,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Corrigido
+
+- O Doctor identifica crashes recorrentes mesmo quando `TMPDIR` não está
+  definida. A etapa volta a listar os aplicativos afetados e indicar a
+  pendência em vez de encerrar com erro.
+
 ## [4.15.0] - 2026-12-21
 ### Adicionado
 

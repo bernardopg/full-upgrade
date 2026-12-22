@@ -778,7 +778,8 @@ coredump_path_is_dev_artifact() {
     */target/debug/* | */target/release/* | */target/*/debug/* | */target/*/release/*) return 0 ;;
     */debug/deps/* | */release/deps/* | */debug/build/*/out/* | */release/build/*/out/*) return 0 ;;
   esac
-  local tmp="${TMPDIR%/}" dir
+  local tmp="${TMPDIR:-}" dir
+  tmp="${tmp%/}"
   for dir in /tmp /var/tmp ${tmp:+"$tmp"}; do
     [[ "$1" == "$dir"/* ]] || continue
     case "${1#"$dir"/}" in
