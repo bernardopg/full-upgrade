@@ -50,7 +50,7 @@ Se só houver execuções filtradas, o tray usa a mais recente disponível.
 full-upgrade
   [estado]  2 atualizações
   [relógio] Verificado há 5 min
-  [log]     Último run há 2 h
+  [log]     Última execução há 2 h
   [reboot]  Reinicialização pendente ›
   ─────
   Pacotes oficiais (2) ›      linux
@@ -76,8 +76,14 @@ full-upgrade
   menu só é reconstruído quando o conteúdo muda, sem perder a navegação.
 - As linhas são quebradas em 28 caracteres, a largura do menu do DMS. Versões
   longas (pacotes `-git`) ocupam duas linhas: a atual e `→ nova`.
-- As ações de execução ficam desabilitadas enquanto um run está em andamento.
-- O scroll sobre o ícone dispara “Verificar agora” sem abrir o menu.
+- Durante a execução, o AppIndicator mostra o percentual, a etapa e o atalho
+  “Abrir log atual”. A cada três segundos, lê até 64 KiB do fim do log do
+  processo que detém o lock. Se não identificar o log, indica apenas que o
+  FU está em execução. Os resultados anteriores ficam ocultos até o fim.
+  Consultas durante a execução preservam o horário da última verificação
+  real e a lista em cache, descontando os pacotes já instalados.
+- As ações de execução ficam desabilitadas durante a atualização. Fora dela,
+  a rolagem sobre o ícone dispara “Verificar agora” sem abrir o menu.
 
 ## Painel e notificações
 

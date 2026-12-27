@@ -603,6 +603,9 @@ tray_check_now() {
 
   local running=0
   tray_is_full_upgrade_running && running=1
+  # Sem consulta de rede durante o run, preserve listas e hora da última
+  # consulta real, inclusive ao iniciar o applet ou no disparo periódico.
+  (( running )) && cached=1
 
   local repo=0 aur=0 flatpak=0 artcraft=0 updates=0
   local repo_file aur_file flatpak_file doctor_file repo_json='[]' aur_json='[]' doctor_json='[]' flatpak_json='[]' artcraft_json='[]'
@@ -612,7 +615,7 @@ tray_check_now() {
   flatpak_file=$(mktemp 2>/dev/null || printf '%s' "${LOG_DIR}/tray-flatpak.$$" )
   artcraft_file=$(mktemp 2>/dev/null || printf '%s' "${LOG_DIR}/tray-artcraft.$$" )
   doctor_file=$(mktemp 2>/dev/null || printf '%s' "${LOG_DIR}/tray-doctor.$$" )
-  if (( ! running && ! cached )); then
+  if (( ! cached )); then
     local counts
     if ! counts=$(tray_gather_updates_detail "$repo_file" "$aur_file" "$flatpak_file"); then
       rm -f "$repo_file" "$aur_file" "$flatpak_file" "$doctor_file" "$artcraft_file"
@@ -1031,6 +1034,7 @@ tray_appindicator_main() {
   FU_TRAY_SELF="$self" \
   FU_TRAY_INTERVAL="$interval" \
   FU_TRAY_STATE_FILE="$TRAY_STATE_FILE" \
+  FU_TRAY_RUN_LOCK="$FU_RUN_LOCK_FILE" \
   FU_TRAY_PID_FILE="$TRAY_PID_FILE" \
   FU_TRAY_ROOT="${FU_ROOT:-}" \
   FU_TRAY_LOG_DIR="${LOG_DIR:-}" \
@@ -1044,6 +1048,7 @@ import atexit
 import datetime
 import json
 import os
+import re
 import signal
 import shutil
 import subprocess
@@ -1074,6 +1079,7 @@ STATE_FILE = os.environ.get("FU_TRAY_STATE_FILE", "")
 PID_FILE = os.environ.get("FU_TRAY_PID_FILE", "")
 FU_ROOT = os.environ.get("FU_TRAY_ROOT", "")
 LOG_DIR = os.environ.get("FU_TRAY_LOG_DIR", "")
+RUN_LOCK = os.environ.get("FU_TRAY_RUN_LOCK", "")
 BADGE_ENABLED = os.environ.get("FU_TRAY_BADGE", "1") == "1"
 NOTIFICATIONS_ENABLED = os.environ.get("FU_TRAY_NOTIFICATIONS", "1") == "1"
 INTERVAL = max(int(os.environ.get("FU_TRAY_INTERVAL", "1800") or "1800"), 60)
@@ -1520,6 +1526,8 @@ def finish_refresh(data, user_initiated=False, probed=False, error=""):
 
 def refresh(run_probe=True, user_initiated=False):
     global checking
+    if user_initiated and running_now:
+        return False
     if checking:
         if user_initiated:
             desktop_notify("Verificação já em andamento", "Aguarde a conclusão da checagem atual.", "low")
@@ -1614,16 +1622,18 @@ def text_item(label, icon=""):
 
 
 def meta_labels(data):
-    """["Verificado há 16 min", "Último run há 37 min"] (o que houver).
+    """["Verificado há 16 min", "Última execução há 37 min"] (o que houver).
 
     Cada um numa linha: juntos não cabiam na largura do menu do DMS."""
+    if data.get("state") == "running":
+        return {}
     labels = {}
     rel = relative_time(str(data.get("checked_at") or ""))
     run_rel = relative_time(str(data.get("last_run_at") or ""))
     if rel:
         labels["checked"] = f"Verificado {rel}"
     if run_rel:
-        labels["run"] = f"Último run {run_rel}"
+        labels["run"] = f"Última execução {run_rel}"
     return labels
 
 def entry_lines(entry, width=MENU_TEXT_W):
@@ -1684,23 +1694,111 @@ def separator():
     sep.show()
     return sep
 
+def logs_submenu(data):
+    log_file = str(data.get("log_file") or "")
+    report_md = log_file[:-4] + ".md" if log_file.endswith(".log") else ""
+    logs_menu = Gtk.Menu()
+    # O log do run que o menu descreve, não latest.log (que pode ser um dry-run
+    # mais novo que o último run real resumido acima).
+    if log_file and os.path.exists(log_file):
+        open_log = lambda: open_path(log_file)  # noqa: E731
+    else:
+        open_log = lambda: launch([SELF, "--tray-view-log"])  # noqa: E731
+    logs_menu.append(menu_item("Último log", open_log, icon=menu_icon("log")))
+    if report_md and os.path.exists(report_md):
+        logs_menu.append(menu_item("Último relatório", lambda: open_path(report_md), icon=menu_icon("report")))
+    if LOG_DIR:
+        logs_menu.append(menu_item("Pasta de logs", lambda: open_path(LOG_DIR), icon=menu_icon("log-folder")))
+    logs_item = menu_item("Logs e relatórios", icon=menu_icon("logs"))
+    logs_item.set_submenu(logs_menu)
+    logs_item.show_all()
+    return logs_item
+
+
+def active_log():
+    """O latest.log pode ser de outra tentativa que nem adquiriu o lock."""
+    if not LOG_DIR or not RUN_LOCK:
+        return ""
+    try:
+        with open(RUN_LOCK, encoding="ascii") as lock:
+            pid = lock.read(32).strip()
+        if not pid.isdecimal():
+            return ""
+        pattern = rf"full-upgrade-[0-9]{{8}}-[0-9]{{6}}-{pid}\.log"
+        with os.scandir(LOG_DIR) as files:
+            return max((entry.path for entry in files if re.fullmatch(pattern, entry.name)
+                        and entry.is_file(follow_symlinks=False)), default="")
+    except (OSError, UnicodeError):
+        return ""
+
+
+def refresh_progress(headline, step, path):
+    """Só lê o fim do log durante o run. Não troca o menu aberto no DMS."""
+    if headline is not _progress_headline:
+        return False
+    try:
+        with open(path, "rb") as log:
+            log.seek(max(0, log.seek(0, os.SEEK_END) - 65536))
+            lines = log.read(65536).decode("utf-8", "replace").splitlines()
+    except OSError:
+        return True
+    for line in reversed(lines):
+        if not line.startswith("▶ ["):
+            continue
+        match = re.fullmatch(r"▶ \[\s*(\d+)/(\d+)\]\s+\S+\s+(\d+%)\s+(.+?)\s+\+[\d:]+", line)
+        if not match:
+            continue
+        index, total, percent, name = match.groups()
+        title = f"{percent} · Etapa {index} de {total}"
+        if headline.get_label() != title:
+            headline.set_label(title)
+        if len(name) > MENU_TEXT_W and name.startswith("Atualizar "):
+            name = name[len("Atualizar "):]
+        if len(name) > MENU_TEXT_W:
+            name = name[:MENU_TEXT_W - 1].rstrip() + "…"
+        if step.get_label() != name:
+            step.set_label(name)
+        break
+    return True
+
+
+_progress_headline = None
+
+
 def rebuild_menu(data):
     """Atualiza apenas quando o conteúdo muda; preserva navegação no menu."""
-    global _menu_key
+    global _menu_key, _progress_headline
+    active = data.get("state") == "running"
+    path = active_log() if active else ""
+    if active:
+        # As contagens e o relatório em cache pertencem ao ciclo anterior.
+        data = {"state": "running"}
     menu_data = {key: value for key, value in data.items() if key not in ("checked_at", "prev_state")}
     # Só a presença do texto relativo entra na chave; o valor muda a cada
     # minuto e é atualizado no lugar por refresh_relative_labels.
-    key = (json.dumps(menu_data, sort_keys=True), checking, check_error, tuple(meta_labels(data)))
+    key = (json.dumps(menu_data, sort_keys=True), path, checking, check_error, tuple(meta_labels(data)))
     if key == _menu_key:
         refresh_relative_labels(data)
         return
     _menu_key = key
+    _progress_headline = None
     _relative_items.clear()
     state, repo, aur, todo, fail, reboot = _ints(data)
     flatpak = _int(data.get("flatpak"))
     can_run = state != "running"
     menu = Gtk.Menu()
-    menu.append(text_item(state_headline(data), icon_name_for_state(state)))
+    # O DMS descarta icon-data quando muda só o texto de uma linha.
+    # Mantenha as duas linhas de progresso alinhadas desde a abertura.
+    headline = text_item(state_headline(data), "" if path else icon_name_for_state(state))
+    menu.append(headline)
+    if path:
+        step = text_item("Execução em andamento")
+        menu.append(step)
+        _progress_headline = headline
+        refresh_progress(headline, step, path)
+        GLib.timeout_add_seconds(3, refresh_progress, headline, step, path)
+        menu.append(separator())
+        menu.append(menu_item("Abrir log atual", lambda: open_path(path), icon=menu_icon("log")))
     meta = meta_labels(data)
     for name, text in meta.items():
         # Toda linha do menu leva ícone: sem ele o texto começa mais à esquerda
@@ -1709,7 +1807,7 @@ def rebuild_menu(data):
         menu.append(_relative_items[name])
     if reboot:
         menu.append(submenu_item("Reinicialização pendente", [reboot], icon=menu_icon("reboot")))
-    if check_error:
+    if check_error and can_run:
         menu.append(submenu_item("Verificação incompleta", [check_error], icon=menu_icon("check-error")))
     menu.append(separator())
     has_sources = False
@@ -1740,26 +1838,12 @@ def rebuild_menu(data):
     menu.append(menu_item("Executar reparos", lambda: launch_and_refresh([SELF, "--tray-launch", "--mode", "repair"]),
                           enabled=can_run, icon=menu_icon("repair")))
     menu.append(separator())
-    menu.append(menu_item("Verificando…" if checking else "Verificar agora", lambda: refresh(True, True),
-                          enabled=not checking, icon=menu_icon("refresh")))
-    log_file = str(data.get("log_file") or "")
-    report_md = log_file[:-4] + ".md" if log_file.endswith(".log") else ""
-    logs_menu = Gtk.Menu()
-    # O log do run que o menu descreve, não latest.log (que pode ser um dry-run
-    # mais novo que o último run real resumido acima).
-    if log_file and os.path.exists(log_file):
-        open_log = lambda: open_path(log_file)  # noqa: E731
-    else:
-        open_log = lambda: launch([SELF, "--tray-view-log"])  # noqa: E731
-    logs_menu.append(menu_item("Último log", open_log, icon=menu_icon("log")))
-    if report_md and os.path.exists(report_md):
-        logs_menu.append(menu_item("Último relatório", lambda: open_path(report_md), icon=menu_icon("report")))
-    if LOG_DIR:
-        logs_menu.append(menu_item("Pasta de logs", lambda: open_path(LOG_DIR), icon=menu_icon("log-folder")))
-    logs_item = menu_item("Logs e relatórios", icon=menu_icon("logs"))
-    logs_item.set_submenu(logs_menu)
-    logs_item.show_all()
-    menu.append(logs_item)
+    if can_run:
+        menu.append(menu_item("Verificando…" if checking else "Verificar agora", lambda: refresh(True, True),
+                              enabled=not checking, icon=menu_icon("refresh")))
+        menu.append(logs_submenu(data))
+    elif LOG_DIR:
+        menu.append(menu_item("Pasta de logs", lambda: open_path(LOG_DIR), icon=menu_icon("log-folder")))
     menu.append(separator())
     menu.append(menu_item("Sair do applet", Gtk.main_quit, icon=menu_icon("quit")))
     menu.show_all()
