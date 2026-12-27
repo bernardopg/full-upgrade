@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- O menu do AppIndicator no DankBar mostra o percentual e a etapa em andamento
+  e permite abrir o log da execução atual. O progresso muda sem fechar o menu.
+
+### Corrigido
+
+- Durante uma execução, o applet oculta os resultados anteriores e evita
+  verificações manuais concorrentes. Uma consulta sem acesso à rede durante
+  o uso do lock preserva a lista em cache e a hora da última verificação.
+
 ## [4.15.1] - 2026-12-22
 ### Corrigido
 
