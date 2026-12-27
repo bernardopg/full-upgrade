@@ -4,6 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.16.0] - 2026-12-27
 ### Adicionado
 
 - O menu do AppIndicator no DankBar mostra o percentual e a etapa em andamento
