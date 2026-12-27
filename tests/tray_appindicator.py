@@ -3,6 +3,7 @@
 import ast
 import datetime
 import json
+import re
 from pathlib import Path
 import subprocess
 import textwrap
@@ -37,7 +38,7 @@ class Item:
     def set_submenu(self, menu): self.submenu, self.children = menu, menu.children
 
 menus, notices = [], []
-ctx = dict(json=json, datetime=datetime, textwrap=textwrap,
+ctx = dict(re=re, running_now=False, RUN_LOCK='', json=json, datetime=datetime, textwrap=textwrap,
            os=__import__('os'), checking=False, check_error='', _menu_key=None,
            _relative_items={}, _previous_menus=[],
            LOG_DIR='', SELF='full-upgrade', FU_ROOT=str(ROOT), SYSTEM_ICON_DIR='/nonexistent',
@@ -111,7 +112,7 @@ ctx['rebuild_menu'](timed)
 # Verificação e último run em linhas curtas logo abaixo do estado (antes: um
 # submenu "Resumo da execução" com uma linha; juntos não cabiam na largura).
 labels = [i.label for i in menus[-1].children]
-assert labels[1:3] == ['Verificado agora', 'Último run há 5 min'], labels
+assert labels[1:3] == ['Verificado agora', 'Última execução há 5 min'], labels
 assert 'Resumo da execução' not in labels
 assert not menus[-1].children[1].enabled, 'metadado é secundário'
 assert all(i.image for i in menus[-1].children[:3]), 'linhas do topo alinhadas: todas com ícone'
@@ -119,7 +120,7 @@ assert menus[-1].children[0].enabled, 'linha de estado não pode sair esmaecida'
 real_relative = ctx['relative_time']
 ctx['relative_time'] = lambda iso: 'há 7 min' if iso == timed['last_run_at'] else real_relative(iso)
 ctx['refresh_relative_labels'](timed)
-assert len(menus) == 1 and menus[-1].children[2].label == 'Último run há 7 min'
+assert len(menus) == 1 and menus[-1].children[2].label == 'Última execução há 7 min'
 ctx['relative_time'] = real_relative
 assert ctx['meta_labels']({}) == {}
 assert all(len(t) <= ctx['MENU_TEXT_W'] for t in ctx['meta_labels'](timed).values())
@@ -238,3 +239,35 @@ for count in range(3):
 assert len(ctx["_previous_menus"]) == 3 and len(timers) == 1
 assert timers[0][1]() is False
 assert ctx["_previous_menus"] == [menus[-1]]
+
+# Progresso real, inclusive quando latest.log foi trocado por outra tentativa.
+with tempfile.TemporaryDirectory() as tmp:
+    lock = Path(tmp, 'lock')
+    log = Path(tmp, 'full-upgrade-20261227-020501-123.log')
+    lock.write_text('123\n')
+    log.write_text('▶ [  7/120] ▓░░░   5% Atualizar Go  +00:31\n')
+    Path(tmp, 'latest.log').write_text('▶ [ 99/100] ▓▓▓░  99% Outro run  +00:40\n')
+    ctx.update(LOG_DIR=tmp, RUN_LOCK=str(lock), running_now=True)
+    timers.clear()
+    ctx['GLib'].timeout_add_seconds = lambda *args: timers.append(args)
+    ctx['rebuild_menu'](dict(full, state='running'))
+    current = menus[-1]
+    labels = [i.label for i in current.children]
+    assert labels[:2] == ['5% · Etapa 7 de 120', 'Atualizar Go']
+    assert 'Abrir log atual' in labels and 'Verificar agora' not in labels
+    assert not any(s.startswith(('Pacotes', 'Avisos', 'Última', 'Reinicialização')) for s in labels)
+    before = len(notices)
+    ctx['refresh'](True, True)
+    assert len(notices) == before and not ctx['checking']
+    _, tick, *args = next(t for t in timers if t[0] == 3)
+    log.write_text('x' * 70000 + '\n▶ [ 12/119] ▓░░░  10% Atualizar ' + 'a' * 40 + '  +01:05\n')
+    assert tick(*args) and menus[-1] is current
+    assert current.children[0].label == '10% · Etapa 12 de 119'
+    assert len(current.children[1].label) == ctx['MENU_TEXT_W']
+    lock.write_text('999')
+    ctx['rebuild_menu']({'state': 'running'})
+    assert not tick(*args)
+    assert 'Abrir log atual' not in [i.label for i in menus[-1].children]
+    ctx['rebuild_menu'](full)
+    assert 'Verificar agora' in [i.label for i in menus[-1].children]
+print('Tray: progresso, log do PID ativo e retorno ao resumo OK')

@@ -389,6 +389,24 @@ assert d["checked_at"] == "2026-10-26T20:30:14-03:00", d
 PY
 }
 
+@test "check_now durante o run preserva a consulta anterior sem acessar a rede" {
+  _stub_pacman_vercmp
+  LOG_DIR="$BATS_TEST_TMPDIR/log" TRAY_STATE_FILE="$BATS_TEST_TMPDIR/state.json"
+  mkdir -p "$LOG_DIR"
+  printf '%s\n' '{"state":"updates","aur":1,"aur_updates":["ioruba 1.10.1-1 -> 1.10.2-1"],"checked_at":"2026-10-26T20:30:14-03:00"}' > "$TRAY_STATE_FILE"
+  tray_is_full_upgrade_running() { return 0; }
+  tray_gather_updates_detail() { return 1; }
+  tray_last_summary_counts() { printf '0 0 0'; }
+  tray_last_summary_line() { return 1; }
+  tray_last_doctor_pending_items() { :; }
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run tray_check_now no_notify
+  [ "$status" -eq 0 ]
+  [ "$output" = running ]
+  [ "$(tray_read_state_field "$TRAY_STATE_FILE" checked_at)" = "2026-10-26T20:30:14-03:00" ]
+  [ "$(tray_read_state_field "$TRAY_STATE_FILE" aur)" = 1 ]
+  [ "$(tray_read_state_field "$TRAY_STATE_FILE" aur_updates)" = '["ioruba 1.10.1-1 -> 1.10.2-1"]' ]
+}
+
 @test "resolve_icon: SVG do pacote vence cópia órfã em ~/.local (install.sh antigo)" {
   FU_ROOT="${BATS_TEST_TMPDIR}/fu-root-vazio"
   XDG_DATA_HOME="${BATS_TEST_TMPDIR}/xdg"
